@@ -21,7 +21,7 @@ export function ProductCard({ item }: { item: CardData }) {
       {discount && <span className="recommend-badge">Save {discount}%</span>}
       <button className="icon-button recommend-heart" aria-label={saved ? `Remove ${item.name} from guest wishlist` : `Save ${item.name} to guest wishlist`} aria-pressed={saved} onClick={() => { try { if (saved) localStorage.removeItem(`wishlist:${item.id}`); else localStorage.setItem(`wishlist:${item.id}`, "1"); window.dispatchEvent(new Event("wishlist-change")); setFeedback(saved ? "Removed from guest wishlist." : "Saved to guest wishlist."); } catch { setFeedback("Wishlist could not be saved on this device."); } }}><Heart aria-hidden fill={saved ? "currentColor" : "none"} /></button>
     </div>
-    <div className="recommend-info"><Link href={`/products/${item.slug}`} className="recommend-title">{item.name}</Link>{item.attribute && <p className="recommend-attribute">{item.attribute}</p>}
+    <div className="recommend-info">{item.category && <span className="recommend-category">{item.category}</span>}<Link href={`/products/${item.slug}`} className="recommend-title">{item.name}</Link>{item.attribute && <p className="recommend-attribute">{item.attribute}</p>}
       <div className="recommend-price"><strong>{formatMoney(item.priceMinor,item.currency)}</strong>{item.compareAtMinor && item.compareAtMinor > item.priceMinor && <s>{formatMoney(item.compareAtMinor,item.currency)}</s>}</div>
       <QuickAdd item={item} />
       {feedback && <p className="recommend-feedback" role="status">{feedback}</p>}

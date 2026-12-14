@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 export async function POST(request: Request) {
   const url = process.env.SUPABASE_URL;
   const key = process.env.SUPABASE_PUBLISHABLE_KEY;
-  if (!url || !key) return NextResponse.json({ message: "Local catalog unavailable" }, { status: 503 });
+  if (!url || !key) return NextResponse.json({ message: "Catalog unavailable" }, { status: 503 });
   const body: unknown = await request.json().catch(() => null);
   if (!body || typeof body !== "object") return NextResponse.json({ message: "Invalid request" }, { status: 400 });
   const { variantId, quantity, existingQuantity, displayedPriceMinor } = body as { variantId?: unknown; quantity?: unknown; existingQuantity?: unknown; displayedPriceMinor?: unknown };

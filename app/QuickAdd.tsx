@@ -1,6 +1,6 @@
 "use client";
 
-import { AlertCircle, Check, ChevronDown, LoaderCircle, Plus, RotateCw, X } from "lucide-react";
+import { AlertCircle, Check, ChevronDown, LoaderCircle, Plus, RotateCw, ShoppingBag, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { CardData } from "./catalog.server";
 import { addLocalCartUnit, isAdding, useAdding, useCartQuantity } from "./cart.client";
@@ -11,9 +11,9 @@ export type QuickAddState = "idle" | "loading" | "success" | "in-cart" | "error"
 
 export function QuickAddButton({ state, quantity = 0, message, onClick }: { state: QuickAddState; quantity?: number; message?: string; onClick?: () => void }) {
   const content = {
-    idle: [null, "QUICK ADD"], loading: [LoaderCircle, "ADDING…"], success: [Check, "ADDED TO CART"],
+    idle: [ShoppingBag, "Add to cart"], loading: [LoaderCircle, "Adding…"], success: [Check, "Added to cart"],
     "in-cart": [Plus, "ADD ANOTHER"], error: [RotateCw, "TRY AGAIN"], "sold-out": [null, "SOLD OUT"],
-    "requires-options": [ChevronDown, "SELECT OPTIONS"], reconciling: [LoaderCircle, "CHECKING CART…"],
+    "requires-options": [ChevronDown, "Choose options"], reconciling: [LoaderCircle, "Checking cart…"],
     "quantity-limit": [AlertCircle, "LIMIT REACHED"],
   } as const;
   const [Icon, label] = content[state];

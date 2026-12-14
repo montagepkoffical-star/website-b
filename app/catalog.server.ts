@@ -8,15 +8,26 @@ type MediaRow = { id: string; product_id: string; storage_bucket: string | null;
 type OptionRow = { id: string; product_id: string; name: string; key: string; display_type: string; sort_order: number };
 type ValueRow = { id: string; option_id: string; label: string; swatch_hex: string | null; sort_order: number };
 type VariantValueRow = { variant_id: string; option_id: string; value_id: string };
-export type CardData = { id: string; slug: string; name: string; attribute?: string; currency: string; priceMinor: number; compareAtMinor?: number; media?: { src: string; alt: string; width: number; height: number }; action: "quick" | "options"; variantId?: string; stock?: number | null; createdAt?: string; featured?: boolean };
+export type CardData = { id: string; slug: string; name: string; attribute?: string; category?: string; currency: string; priceMinor: number; compareAtMinor?: number; media?: { src: string; alt: string; width: number; height: number }; action: "quick" | "options"; variantId?: string; stock?: number | null; createdAt?: string; featured?: boolean };
 export type NavigationData = { brand: string; categories: { id: string; slug: string; name: string }[]; features: { title: string; href: string; media: NonNullable<CardData["media"]> }[]; products: CardData[]; hasFeatured: boolean; announcement?: { id: string; message: string; destination?: string; dismissible: boolean }; whatsappNumber?: string };
 export type CategoryView = { id: string; slug: string; name: string; description: string | null; count: number; media?: CardData["media"]; href: string };
 
 const url = process.env.SUPABASE_URL;
 const key = process.env.SUPABASE_PUBLISHABLE_KEY;
-export function catalogConfigured() { return !!url && !!key && /^http:\/\/127\.0\.0\.1:56321\/?$/.test(url); }
+export function catalogConfigured() {
+  if (!url || !key) return false;
+  try {
+    const endpoint = new URL(url);
+    return endpoint.protocol === "https:" || (endpoint.protocol === "http:" && endpoint.hostname === "127.0.0.1");
+  } catch { return false; }
+}
+export function catalogMediaUrl(media: Pick<MediaRow, "storage_bucket" | "storage_path" | "external_url">) {
+  if (media.external_url) return media.external_url;
+  if (media.storage_bucket === "product-media" && media.storage_path?.startsWith("demo/")) return `/demo-media/${media.storage_path.slice(5)}`;
+  return `${url}/storage/v1/object/public/${media.storage_bucket}/${media.storage_path}`;
+}
 async function read<T>(table: string, query: Record<string, string>): Promise<T[]> {
-  if (!catalogConfigured()) throw new Error("Local catalog is not configured");
+  if (!catalogConfigured()) throw new Error("Catalog is not configured");
   const endpoint = new URL(`${url}/rest/v1/${table}`);
   Object.entries(query).forEach(([field, value]) => endpoint.searchParams.set(field, value));
   const response = await fetch(endpoint, { headers: { apikey: key! }, cache: "no-store" });
@@ -26,7 +37,7 @@ async function read<T>(table: string, query: Record<string, string>): Promise<T[
 function mediaFor(productId: string, media: MediaRow[]) {
   const item = media.find(row => row.product_id === productId && row.width && row.height && ((row.storage_bucket === "product-media" && row.storage_path) || row.external_url));
   if (!item) return undefined;
-  const src = item.external_url || `${url}/storage/v1/object/public/${item.storage_bucket}/${item.storage_path}`;
+  const src = catalogMediaUrl(item);
   return { src, alt: item.alt_text || "Product image", width: item.width!, height: item.height! };
 }
 export async function getPublishedProduct(slug: string): Promise<{ hero: ProductHeroData; id: string } | null> {
@@ -49,7 +60,7 @@ export async function getPublishedProduct(slug: string): Promise<{ hero: Product
     options: options.map(option => ({ id: option.id, label: option.name, values: values.filter(value => value.option_id === option.id).map(value => ({ id: value.id, label: value.label, swatch: value.swatch_hex ?? undefined })) })),
     variants: variants.filter(v => v.is_active).map(v => ({ id: v.id, sku: v.sku, choices: Object.fromEntries(mappings.filter(map => map.variant_id === v.id).map(map => [map.option_id,map.value_id])), priceMinor: v.price_minor, compareAtMinor: v.compare_at_price_minor ?? undefined, stock: v.availability_status === "available" ? v.stock_quantity : 0, mediaIds: [] })),
     media: media.filter(m => m.width && m.height && ((m.storage_bucket === "product-media" && m.storage_path) || m.external_url)).map(m => ({
-      id: m.id, src: m.external_url || `${url}/storage/v1/object/public/${m.storage_bucket}/${m.storage_path}`,
+      id: m.id, src: catalogMediaUrl(m),
       alt: m.alt_text || product.name, width: m.width!, height: m.height!,
     })),
   };

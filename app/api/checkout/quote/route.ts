@@ -14,7 +14,7 @@ export async function POST(request: Request) {
   if (!Array.isArray(lines) || lines.length > 50 || lines.some(line => !line || typeof line !== "object" || !uuid.test(line.variantId) || !Number.isInteger(line.quantity) || line.quantity < 1 || line.quantity > 99) || new Set(lines.map(line => line.variantId)).size !== lines.length)
     return NextResponse.json({ message: "Invalid cart" }, { status: 400 });
   if (!lines.length) return NextResponse.json({ lines: [], subtotalMinor: 0, discountMinor: 0, totalMinor: 0, currency: null }, { headers: { "cache-control": "no-store" } });
-  if (!catalogConfigured()) return NextResponse.json({ message: "Local catalog unavailable" }, { status: 503 });
+  if (!catalogConfigured()) return NextResponse.json({ message: "Catalog unavailable" }, { status: 503 });
   const url = process.env.SUPABASE_URL!;
   const key = process.env.SUPABASE_PUBLISHABLE_KEY!;
   const endpoint = new URL(`${url}/rest/v1/product_variants`);

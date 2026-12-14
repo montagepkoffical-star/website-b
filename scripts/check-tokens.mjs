@@ -3,6 +3,8 @@ import { readFileSync, readdirSync } from "node:fs";
 const root = new URL("../app/product-hero/", import.meta.url);
 const files = readdirSync(root).filter(name => /\.tsx$/.test(name)).map(name => new URL(name, root));
 files.push(new URL("../app/RecommendedProducts.tsx", import.meta.url));
+const catalog = new URL("../app/products/", import.meta.url);
+files.push(...readdirSync(catalog).filter(name => /\.tsx$/.test(name)).map(name => new URL(name, catalog)));
 const header = new URL("../app/header/", import.meta.url);
 files.push(...readdirSync(header).filter(name => /\.tsx$/.test(name)).map(name => new URL(name, header)));
 const footer = new URL("../app/footer/", import.meta.url);
@@ -35,6 +37,12 @@ for (const line of headerCss.replace(/@media\s*\([^)]*\)/g, "").split("\n")) {
   if (/\b(?:padding|margin|gap|border-radius|font-size|width|height|min-height|max-width|border-width|stroke-width)\s*:\s*[1-9][\d.]*\s*(?:px|rem|em|ms)\b/.test(line)) failures.push("header.css: raw visual value");
 }
 const footerCss = readFileSync(new URL("../app/footer/footer.css", import.meta.url), "utf8");
+const catalogCss = readFileSync(new URL("../app/products/products.css", import.meta.url), "utf8");
+if (/#(?:[0-9a-f]{3,8})\b|\b(?:rgb|hsl|oklch)\(/i.test(catalogCss)) failures.push("products.css: raw color");
+for (const line of catalogCss.replace(/@media\s*\([^)]*\)/g, "").split("\n")) {
+  if (/var\(--foundation-[\w-]+\)/.test(line) && !line.includes("--semantic-")) failures.push("products.css: foundation token consumed directly");
+  if (/\b(?:padding|margin|gap|border-radius|font-size|width|height|min-height|max-width|border-width|stroke-width)\s*:\s*[1-9][\d.]*\s*(?:px|rem|em|ms)\b/.test(line)) failures.push("products.css: raw visual value");
+}
 if (/#(?:[0-9a-f]{3,8})\b|\b(?:rgb|hsl|oklch)\(/i.test(footerCss)) failures.push("footer.css: raw color");
 for (const line of footerCss.replace(/@media\s*\([^)]*\)/g, "").split("\n")) {
   if (/var\(--foundation-[\w-]+\)/.test(line) && !line.includes("--semantic-")) failures.push("footer.css: foundation token consumed directly");

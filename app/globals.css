@@ -51,6 +51,7 @@
   --foundation-size-112: 112px;
   --foundation-size-140: 140px;
   --foundation-size-220: 220px;
+  --foundation-size-280: 280px;
   --foundation-size-320: 320px;
   --foundation-font-logo-desktop: 2rem;
   --foundation-font-logo-large: 2.5rem;
@@ -95,6 +96,7 @@
   --semantic-radius-button: var(--foundation-radius-10);
   --semantic-radius-card: var(--foundation-radius-16);
   --semantic-radius-media: var(--foundation-radius-20);
+  --semantic-radius-pill: var(--foundation-radius-pill);
   --semantic-radius-sheet: var(--foundation-radius-24);
   --semantic-shadow-sticky: var(--foundation-shadow-sticky);
   --semantic-overlay: var(--foundation-overlay);
