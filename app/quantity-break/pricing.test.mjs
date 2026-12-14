@@ -1,0 +1,30 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { quantityQuote, validBreaks } from "./pricing.ts";
+
+const tiers = [{ minimum: 1, percentOff: 0 }, { minimum: 2, percentOff: 10 }, { minimum: 3, percentOff: 20 }];
+test("fixture thresholds and totals use one unit rounding rule", () => {
+  for (const [quantity, total, unit] of [[1, 2000, 2000], [2, 3600, 1800], [3, 4800, 1600], [4, 6400, 1600], [5, 8000, 1600]]) {
+    const quote = quantityQuote(2000, quantity, tiers);
+    assert.equal(quote?.totalMinor, total);
+    assert.equal(quote?.unitMinor, unit);
+  }
+  assert.equal(quantityQuote(1999, 3, tiers)?.totalMinor, 4797);
+});
+test("invalid configuration never creates an offer", () => {
+  assert.deepEqual(validBreaks([]), []);
+  assert.deepEqual(validBreaks([{ minimum: 1, percentOff: 10 }]), []);
+  assert.deepEqual(validBreaks([{ minimum: 1, percentOff: 0 }, { minimum: 2, percentOff: -10 }]), []);
+  assert.equal(quantityQuote(2000, 2, undefined), null);
+});
+test("cart fixture keeps gross subtotal and discount separate", () => {
+  const teal = quantityQuote(2000, 2, tiers);
+  const pink = quantityQuote(2499, 1, [{ minimum: 1, percentOff: 0 }]);
+  assert.ok(teal && pink);
+  const gross = teal.regularMinor + pink.regularMinor;
+  const discount = teal.savingsMinor + pink.savingsMinor;
+  assert.equal(gross, 6499);
+  assert.equal(discount, 400);
+  assert.equal(gross - discount, 6099);
+  assert.equal(teal.totalMinor + pink.totalMinor, 6099);
+});

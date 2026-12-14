@@ -1,0 +1,18 @@
+export type QuantityBreak = { minimum: number; percentOff: number };
+
+export function validBreaks(value: readonly QuantityBreak[] | undefined): QuantityBreak[] {
+  if (!value?.length || value[0]?.minimum !== 1 || value[0]?.percentOff !== 0) return [];
+  const sorted = [...value].sort((a, b) => a.minimum - b.minimum);
+  if (sorted.some((tier, index) => !Number.isInteger(tier.minimum) || tier.minimum < 1 || tier.minimum > 99 || !Number.isInteger(tier.percentOff) || tier.percentOff < 0 || tier.percentOff >= 100 || (index > 0 && (tier.minimum === sorted[index - 1].minimum || tier.percentOff < sorted[index - 1].percentOff)))) return [];
+  return sorted;
+}
+
+export function quantityQuote(baseMinor: number, quantity: number, breaks: readonly QuantityBreak[] | undefined) {
+  const tiers = validBreaks(breaks);
+  if (!Number.isSafeInteger(baseMinor) || baseMinor < 0 || !Number.isInteger(quantity) || quantity < 1 || !tiers.length) return null;
+  const tier = [...tiers].reverse().find(item => quantity >= item.minimum)!;
+  // Round the discounted unit once to minor units, then multiply by quantity.
+  const unitMinor = Math.round(baseMinor * (100 - tier.percentOff) / 100);
+  const totalMinor = unitMinor * quantity;
+  return Number.isSafeInteger(totalMinor) ? { tier, unitMinor, totalMinor, regularMinor: baseMinor * quantity, savingsMinor: baseMinor * quantity - totalMinor } : null;
+}

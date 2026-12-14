@@ -1,0 +1,3 @@
+export default function LoadingProduct() {
+  return <main className="product-hero product-skeleton" aria-label="Loading product" aria-busy="true"><div className="product-grid"><div className="product-skeleton-media" /><div className="product-details"><div className="product-skeleton-line short" /><div className="product-skeleton-line title" /><div className="product-skeleton-line" /><div className="product-skeleton-line short" /><div className="product-skeleton-options" /><div className="product-skeleton-options" /><div className="product-skeleton-action" /></div></div><span className="sr-only" role="status">Loading product details…</span></main>;
+}
