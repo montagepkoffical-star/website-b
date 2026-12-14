@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import localFont from "next/font/local";
+import { Analytics } from "@vercel/analytics/next";
 import "./globals.css";
 import "./header/header.css";
 import "./footer/footer.css";
@@ -23,5 +24,5 @@ const optika = localFont({
 export const metadata: Metadata = { title: "Product preview", description: "Development product hero preview" };
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const navigation: NavigationData = await getNavigationData().catch(() => ({ brand: "STORE", categories: [], features: [], products: [], hasFeatured: false }));
-  return <html lang="en" className={optika.variable}><body><SiteHeader data={navigation} />{children}<SiteFooter navigation={navigation} /></body></html>;
+  return <html lang="en" className={optika.variable}><body><SiteHeader data={navigation} />{children}<SiteFooter navigation={navigation} /><Analytics /></body></html>;
 }
