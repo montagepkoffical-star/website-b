@@ -1,9 +1,16 @@
 import Image from "next/image";
 import Link from "next/link";
+import { cacheLife } from "next/cache";
 import { ArrowRight, Headset, MessageCircle, Package, RefreshCcw, Truck } from "lucide-react";
 import type { NavigationData } from "../catalog.server";
 import FooterNavigation from "./FooterNavigation";
 import { getFooterPublicData } from "./footer.repository";
+
+async function getCurrentYear() {
+  "use cache";
+  cacheLife("days");
+  return new Date().getUTCFullYear();
+}
 
 export default async function SiteFooter({ navigation }: { navigation: NavigationData }) {
   const publicData = await getFooterPublicData();
@@ -14,7 +21,7 @@ export default async function SiteFooter({ navigation }: { navigation: Navigatio
     { title: "Returns & refunds", subtitle: publicData.returnsSummary ? "View our policy summary" : "Policy not published", icon: RefreshCcw, href: publicData.returnsSummary ? "#footer-returns-info" : undefined },
     { title: "Here to help", subtitle: supportUrl ? "Contact our team" : "Support not configured", icon: Headset, href: supportUrl },
   ];
-  const year = new Date().getUTCFullYear();
+  const year = await getCurrentYear();
   return <footer id="site-footer" className="site-footer">
     <div className="footer-services" aria-label="Store information">{services.map(service => {
       const content = <><service.icon aria-hidden strokeWidth={2} /><span><strong>{service.title}</strong><small>{service.subtitle}</small></span></>;
