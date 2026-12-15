@@ -14,5 +14,9 @@ create index if not exists homepage_faqs_public_idx on public.homepage_faqs(is_p
 alter table public.homepage_faqs enable row level security;
 revoke all on public.homepage_faqs from public, anon, authenticated;
 grant select on public.homepage_faqs to anon, authenticated;
-create policy published_homepage_faqs on public.homepage_faqs for select to anon, authenticated
-  using (is_published and show_on_homepage);
+do $$ begin
+  if not exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'homepage_faqs' and policyname = 'published_homepage_faqs') then
+    create policy published_homepage_faqs on public.homepage_faqs for select to anon, authenticated
+      using (is_published and show_on_homepage);
+  end if;
+end $$;

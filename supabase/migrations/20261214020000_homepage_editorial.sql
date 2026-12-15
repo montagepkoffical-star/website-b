@@ -31,8 +31,14 @@ alter table public.homepage_editorial_campaigns enable row level security;
 alter table public.homepage_editorial_products enable row level security;
 revoke all on public.homepage_editorial_campaigns,public.homepage_editorial_products from public,anon,authenticated;
 grant select on public.homepage_editorial_campaigns,public.homepage_editorial_products to anon,authenticated;
-create policy public_homepage_editorial_campaigns on public.homepage_editorial_campaigns for select to anon,authenticated
-  using (is_approved and is_published and exists(select 1 from public.categories c where c.id=category_id));
-create policy public_homepage_editorial_products on public.homepage_editorial_products for select to anon,authenticated
-  using (exists(select 1 from public.homepage_editorial_campaigns c where c.id=campaign_id)
-    and exists(select 1 from public.products p where p.id=product_id));
+do $$ begin
+  if not exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'homepage_editorial_campaigns' and policyname = 'public_homepage_editorial_campaigns') then
+    create policy public_homepage_editorial_campaigns on public.homepage_editorial_campaigns for select to anon,authenticated
+      using (is_approved and is_published and exists(select 1 from public.categories c where c.id=category_id));
+  end if;
+  if not exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'homepage_editorial_products' and policyname = 'public_homepage_editorial_products') then
+    create policy public_homepage_editorial_products on public.homepage_editorial_products for select to anon,authenticated
+      using (exists(select 1 from public.homepage_editorial_campaigns c where c.id=campaign_id)
+        and exists(select 1 from public.products p where p.id=product_id));
+  end if;
+end $$;
