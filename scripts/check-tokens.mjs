@@ -11,6 +11,8 @@ const footer = new URL("../app/footer/", import.meta.url);
 files.push(...readdirSync(footer).filter(name => /\.tsx$/.test(name)).map(name => new URL(name, footer)));
 const categories = new URL("../app/categories/", import.meta.url);
 files.push(...readdirSync(categories).filter(name => /\.tsx$/.test(name)).map(name => new URL(name, categories)));
+const homepage = new URL("../app/homepage/", import.meta.url);
+files.push(...readdirSync(homepage).filter(name => /\.tsx$/.test(name)).map(name => new URL(name, homepage)));
 const failures = [];
 for (const file of files) {
   const name = file.pathname.split("/").at(-1);
@@ -38,6 +40,12 @@ for (const line of headerCss.replace(/@media\s*\([^)]*\)/g, "").split("\n")) {
 }
 const footerCss = readFileSync(new URL("../app/footer/footer.css", import.meta.url), "utf8");
 const catalogCss = readFileSync(new URL("../app/products/products.css", import.meta.url), "utf8");
+const homepageCss = readFileSync(new URL("../app/homepage/homepage.css", import.meta.url), "utf8");
+if (/#(?:[0-9a-f]{3,8})\b|\b(?:rgb|hsl|oklch)\(/i.test(homepageCss)) failures.push("homepage.css: raw color");
+for (const line of homepageCss.replace(/@media\s*\([^)]*\)/g, "").split("\n")) {
+  if (/var\(--foundation-[\w-]+\)/.test(line) && !line.includes("--semantic-")) failures.push("homepage.css: foundation token consumed directly");
+  if (/\b(?:padding|margin|gap|border-radius|font-size|width|height|min-height|max-width|border-width|stroke-width)\s*:\s*[1-9][\d.]*\s*(?:px|rem|em|ms)\b/.test(line)) failures.push("homepage.css: raw visual value");
+}
 if (/#(?:[0-9a-f]{3,8})\b|\b(?:rgb|hsl|oklch)\(/i.test(catalogCss)) failures.push("products.css: raw color");
 for (const line of catalogCss.replace(/@media\s*\([^)]*\)/g, "").split("\n")) {
   if (/var\(--foundation-[\w-]+\)/.test(line) && !line.includes("--semantic-")) failures.push("products.css: foundation token consumed directly");

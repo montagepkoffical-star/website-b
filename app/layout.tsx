@@ -21,8 +21,8 @@ const optika = localFont({
   display: "swap",
 });
 
-export const metadata: Metadata = { title: "Product preview", description: "Development product hero preview" };
+export const metadata: Metadata = { title: "FORM", description: "Thoughtfully selected everyday essentials." };
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
-  const navigation: NavigationData = await getNavigationData().catch(() => ({ brand: "STORE", categories: [], features: [], products: [], hasFeatured: false }));
+  const navigation: NavigationData = await getNavigationData().catch(() => ({ brand: "FORM", categories: [], features: [], products: [], hasFeatured: false }));
   return <html lang="en" className={optika.variable}><body><SiteHeader data={navigation} />{children}<SiteFooter navigation={navigation} /><Analytics /></body></html>;
 }

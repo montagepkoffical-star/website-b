@@ -2,15 +2,15 @@ import "server-only";
 import type { ProductHeroData } from "./product-hero/types";
 import { demoBreaksForSlug } from "./quantity-break/demo.server";
 
-type ProductRow = { id: string; slug: string; name: string; short_description: string | null; description?: string | null; card_attribute: string | null; currency: string; created_at?: string; is_featured?: boolean };
+type ProductRow = { id: string; slug: string; name: string; short_description: string | null; description?: string | null; card_attribute: string | null; currency: string; created_at?: string; published_at?: string | null; is_featured?: boolean };
 type VariantRow = { id: string; product_id: string; sku: string; price_minor: number; compare_at_price_minor: number | null; stock_quantity: number | null; availability_status: string; is_default: boolean; is_active: boolean };
 type MediaRow = { id: string; product_id: string; storage_bucket: string | null; storage_path: string | null; external_url: string | null; alt_text: string | null; width: number | null; height: number | null; sort_order: number };
 type OptionRow = { id: string; product_id: string; name: string; key: string; display_type: string; sort_order: number };
 type ValueRow = { id: string; option_id: string; label: string; swatch_hex: string | null; sort_order: number };
 type VariantValueRow = { variant_id: string; option_id: string; value_id: string };
-export type CardData = { id: string; slug: string; name: string; attribute?: string; category?: string; currency: string; priceMinor: number; compareAtMinor?: number; media?: { src: string; alt: string; width: number; height: number }; action: "quick" | "options"; variantId?: string; stock?: number | null; createdAt?: string; featured?: boolean };
+export type CardData = { id: string; slug: string; name: string; attribute?: string; category?: string; currency: string; priceMinor: number; compareAtMinor?: number; media?: { src: string; alt: string; width: number; height: number }; swatches?: { label: string; hex: string }[]; action: "quick" | "options"; variantId?: string; stock?: number | null; createdAt?: string; publishedAt?: string | null; featured?: boolean };
 export type NavigationData = { brand: string; categories: { id: string; slug: string; name: string }[]; features: { title: string; href: string; media: NonNullable<CardData["media"]> }[]; products: CardData[]; hasFeatured: boolean; announcement?: { id: string; message: string; destination?: string; dismissible: boolean }; whatsappNumber?: string };
-export type CategoryView = { id: string; slug: string; name: string; description: string | null; count: number; media?: CardData["media"]; href: string };
+export type CategoryView = { id: string; slug: string; name: string; description: string | null; parentId: string | null; count: number; media?: CardData["media"]; href: string };
 
 const url = process.env.SUPABASE_URL;
 const key = process.env.SUPABASE_PUBLISHABLE_KEY;
@@ -95,7 +95,7 @@ export async function getRecommendedProducts(sourceId: string, currency: string,
   }).sort((a,b) => (order.get(a.id) ?? Infinity) - (order.get(b.id) ?? Infinity)).slice(0,limit);
 }
 export async function getCatalogProducts(limit = 30): Promise<CardData[]> {
-  const products = await read<ProductRow>("products", { select: "id,slug,name,short_description,card_attribute,currency,created_at,is_featured", order: "name.asc", limit: String(limit) });
+  const products = await read<ProductRow>("products", { select: "id,slug,name,short_description,card_attribute,currency,created_at,published_at,is_featured", order: "name.asc", limit: String(limit) });
   if (!products.length) return [];
   const ids = products.map(p => p.id);
   const filter = `in.(${ids.join(",")})`;
@@ -111,20 +111,20 @@ export async function getCatalogProducts(limit = 30): Promise<CardData[]> {
     return [{ id: product.id, slug: product.slug, name: product.name, attribute: product.card_attribute ?? undefined,
       currency: product.currency, priceMinor: variant.price_minor, compareAtMinor: variant.compare_at_price_minor ?? undefined,
       media: mediaFor(product.id, media), action: options.some(o => o.product_id === product.id) ? "options" as const : "quick" as const,
-      variantId: variant.id, stock: variant.availability_status === "available" ? variant.stock_quantity : 0, createdAt: product.created_at, featured: product.is_featured }];
+      variantId: variant.id, stock: variant.availability_status === "available" ? variant.stock_quantity : 0, createdAt: product.created_at, publishedAt: product.published_at, featured: product.is_featured }];
   });
 }
 export async function getNavigationData(): Promise<NavigationData> {
-  if (!catalogConfigured()) return { brand: "STORE", categories: [], features: [], products: [], hasFeatured: false };
+  if (!catalogConfigured()) return { brand: "FORM", categories: [], features: [], products: [], hasFeatured: false };
   const [categories, settings, cards, memberships, announcements] = await Promise.all([
     read<{ id: string; slug: string; name: string; parent_id: string | null }>("categories", { select: "id,slug,name,parent_id", order: "sort_order.asc,name.asc" }),
     read<{ key: string; value: unknown }>("store_settings", { key: "in.(storefront_name,whatsapp_number)", select: "key,value" }),
     getCatalogProducts(100),
     read<{ product_id: string; category_id: string }>("product_categories", { select: "product_id,category_id" }),
-    read<{ id: string; message: string; destination: string | null; is_dismissible: boolean }>("announcements", { select: "id,message,destination,is_dismissible", order: "priority.desc,starts_at.desc", limit: "1" }),
+    read<{ id: string; message: string; destination: string | null; is_dismissible: boolean }>("announcements", { select: "id,message,destination,is_dismissible", order: "priority.desc,starts_at.desc", limit: "1" }).catch(() => []),
   ]);
   const configuredName = settings.find(item => item.key === "storefront_name")?.value;
-  const brand = typeof configuredName === "string" && configuredName.trim() ? configuredName.trim() : "STORE";
+  const brand = typeof configuredName === "string" && configuredName.trim() ? configuredName.trim() : "FORM";
   const configuredPhone = settings.find(item => item.key === "whatsapp_number")?.value;
   const whatsappNumber = typeof configuredPhone === "string" && /^\d{8,15}$/.test(configuredPhone) ? configuredPhone : undefined;
   const activeAnnouncement = announcements[0];
@@ -147,7 +147,7 @@ export async function getCategoryDirectory(): Promise<{ categories: CategoryView
   const categories = rows.map(row => {
     const ids = new Set([row.id, ...rows.filter(child => child.parent_id === row.id).map(child => child.id)]);
     const related = [...new Set(memberships.filter(link => ids.has(link.category_id)).map(link => link.product_id))].flatMap(id => byId.get(id) ?? []);
-    return { id: row.id, slug: row.slug, name: row.name, description: row.description, count: related.length, media: related.find(product => product.media)?.media, href: `/products?category=${encodeURIComponent(row.slug)}` };
+    return { id: row.id, slug: row.slug, name: row.name, description: row.description, parentId: row.parent_id, count: related.length, media: related.find(product => product.media)?.media, href: `/products?category=${encodeURIComponent(row.slug)}` };
   }).filter(category => category.count > 0);
   return { categories, total: products.length };
 }

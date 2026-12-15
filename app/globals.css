@@ -58,6 +58,7 @@
   --foundation-font-logo-4k: 3rem;
   --foundation-size-480: 480px;
   --foundation-size-560: 560px;
+  --foundation-size-2560: 2560px;
   --foundation-shadow-sticky: 0 -4px 20px #2424240f;
   --foundation-overlay: #0000007a;
   --foundation-motion: 150ms;
@@ -234,6 +235,22 @@
   --semantic-footer-media-ratio: 2fr;
   --semantic-footer-motion: var(--semantic-duration-interaction);
   --semantic-footer-easing: var(--semantic-easing-interaction);
+  --semantic-home-section-space: var(--foundation-space-64);
+  --semantic-home-hero-title: clamp(2.75rem, 5.6vw, 5.5rem);
+  --semantic-home-heading: clamp(2rem, 3.5vw, 4rem);
+  --semantic-home-panel-padding: var(--foundation-space-40);
+  --semantic-home-card-gap: var(--foundation-space-24);
+  --semantic-home-media-ratio: 5 / 4;
+  --semantic-home-media-ratio-mobile: 4 / 5;
+  --semantic-home-editorial-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+  --semantic-home-card-ratio: 4 / 5;
+  --semantic-home-review-width: 31%;
+  --semantic-home-review-width-mobile: 86%;
+  --semantic-home-content-max: var(--foundation-size-2560);
+  --semantic-home-copy-max: 36rem;
+  --semantic-home-editorial-thumb: var(--foundation-size-96);
+  --semantic-home-hotspot-border: var(--foundation-size-2);
+  --semantic-home-hotspot-ring: var(--foundation-size-3);
 }
 
 @theme inline {
