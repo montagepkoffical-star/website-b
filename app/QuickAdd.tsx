@@ -3,7 +3,7 @@
 import { AlertCircle, Check, ChevronDown, LoaderCircle, Plus, RotateCw, ShoppingBag, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { CardData } from "./catalog.server";
-import { addLocalCartUnit, isAdding, useAdding, useCartQuantity } from "./cart.client";
+import { addLocalCartUnit, isAdding, openCartDrawer, useAdding, useCartQuantity } from "./cart.client";
 import type { ProductHeroData } from "./product-hero/types";
 import { formatMoney } from "./product-hero/utils";
 
@@ -62,6 +62,8 @@ export default function QuickAdd({ item, initialProduct }: { item: CardData; ini
     if (result.kind === "success") {
       setConfirmed({ variantId, quantity: result.quantity });
       setTransient("success");
+      closeOptions();
+      requestAnimationFrame(() => openCartDrawer(document.activeElement instanceof HTMLElement ? document.activeElement : null));
       if (timer.current) window.clearTimeout(timer.current);
       timer.current = window.setTimeout(() => setTransient(null), 2000);
       return true;

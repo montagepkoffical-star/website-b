@@ -6,6 +6,7 @@ import "./header/header.css";
 import "./footer/footer.css";
 import SiteHeader from "./header/SiteHeader";
 import SiteFooter from "./footer/SiteFooter";
+import CartDrawer from "./cart/CartDrawer";
 import { getNavigationData, type NavigationData } from "./catalog.server";
 
 export const instant = false;
@@ -21,8 +22,8 @@ const optika = localFont({
   display: "swap",
 });
 
-export const metadata: Metadata = { title: "FORM", description: "Thoughtfully selected everyday essentials." };
+export const metadata: Metadata = { title: "MONTAGEPK", description: "Thoughtfully selected everyday essentials." };
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
-  const navigation: NavigationData = await getNavigationData().catch(() => ({ brand: "FORM", categories: [], features: [], products: [], hasFeatured: false }));
-  return <html lang="en" className={optika.variable}><body><SiteHeader data={navigation} />{children}<SiteFooter navigation={navigation} /><Analytics /></body></html>;
+  const navigation: NavigationData = await getNavigationData().catch(() => ({ brand: "MONTAGEPK", categories: [], features: [], products: [], hasFeatured: false }));
+  return <html lang="en" className={optika.variable}><body><SiteHeader data={navigation} />{children}<SiteFooter navigation={navigation} /><CartDrawer /><Analytics /></body></html>;
 }

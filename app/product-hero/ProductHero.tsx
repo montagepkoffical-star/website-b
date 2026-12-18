@@ -79,7 +79,7 @@ export default function ProductHero({ product }: { product: ProductHeroData }) {
     setAdding(false);
     if (result.kind === "error") { setError(result.message); return; }
     if (result.kind === "success") {
-      if (action === "cart") setError(`${quantity} item${quantity === 1 ? "" : "s"} added to cart.`);
+      if (action === "cart") { setError(""); window.dispatchEvent(new CustomEvent("cart-drawer-open", { detail: { trigger: document.activeElement } })); }
       else router.push("/checkout");
     }
   }

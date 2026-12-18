@@ -57,3 +57,6 @@ export async function addLocalCartQuantity(variantId: string, quantity: number, 
     return { kind: "error" as const, message: "Couldn't confirm the item. Check your connection and try again." };
   } finally { pending.delete(variantId); notify(); }
 }
+export function openCartDrawer(trigger?: HTMLElement | null) {
+  window.dispatchEvent(new CustomEvent("cart-drawer-open", { detail: { trigger } }));
+}
