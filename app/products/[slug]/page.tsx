@@ -8,8 +8,8 @@ export const instant = false;
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const { slug } = await params;
   const result = await getPublishedProduct(slug).catch(() => null);
-  if (!result) return { title: "Product unavailable | FORM", robots: { index: false } };
-  return { title: `${result.hero.name} | FORM`, description: result.hero.description, alternates: { canonical: `/products/${slug}` } };
+  if (!result) return { title: "Product unavailable | MONTAGEPK", robots: { index: false } };
+  return { title: `${result.hero.name} | MONTAGEPK`, description: result.hero.description, alternates: { canonical: `/products/${slug}` } };
 }
 
 export default async function ProductPage({ params }: { params: Promise<{ slug: string }> }) {

@@ -6,7 +6,7 @@ import type { CatalogFilters, CatalogResult } from "./catalog-params";
 import CatalogClient from "./CatalogClient";
 import "./products.css";
 
-export const metadata: Metadata = { title: "All products | FORM", description: "Explore the complete FORM collection." };
+export const metadata: Metadata = { title: "All products | MONTAGEPK", description: "Explore the complete MONTAGEPK collection." };
 export default async function ProductsPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const input = await searchParams;
   const params = new URLSearchParams();

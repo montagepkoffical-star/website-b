@@ -5,7 +5,11 @@ export function resolveVariant(product: ProductHeroData, choices: Record<string,
   return product.variants.find(variant => product.options.every(option => variant.choices[option.id] === choices[option.id]));
 }
 export function formatMoney(minor: number, currency: string): string {
-  return new Intl.NumberFormat(undefined, { style: "currency", currency }).format(minor / 100);
+  const wholeRupees = currency === "PKR";
+  return new Intl.NumberFormat(wholeRupees ? "en-PK" : undefined, {
+    style: "currency", currency,
+    ...(wholeRupees ? { currencyDisplay: "code" as const, minimumFractionDigits: 0, maximumFractionDigits: 0 } : {}),
+  }).format(minor / 100);
 }
 export function discountPercent(priceMinor: number, compareAtMinor?: number): number | undefined {
   return compareAtMinor && compareAtMinor > priceMinor ? Math.round((1 - priceMinor / compareAtMinor) * 100) : undefined;

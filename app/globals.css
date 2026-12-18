@@ -150,7 +150,7 @@
   --semantic-header-shop-all: var(--foundation-size-56);
   --semantic-header-category-row: var(--foundation-size-56);
   --semantic-header-discover-row: var(--foundation-size-64);
-  --semantic-header-logo-size: 1.75rem;
+  --semantic-header-logo-size: 1.25rem;
   --semantic-header-nav-size: var(--semantic-font-label);
   --semantic-header-label-size: var(--semantic-font-micro);
   --semantic-header-feature-title: 1.25rem;
@@ -225,7 +225,7 @@
   --semantic-footer-note-size: var(--semantic-font-micro);
   --semantic-footer-section-title: 1.125rem;
   --semantic-footer-headline-size: clamp(2.25rem, 8vw, 2.5rem);
-  --semantic-footer-wordmark-size: clamp(4rem, 18vw, 56rem);
+  --semantic-footer-wordmark-size: clamp(2.5rem, 13.5vw, 28rem);
   --semantic-footer-wordmark-line: .8;
   --semantic-footer-headline-line: 1.06;
   --semantic-footer-wordmark-tracking: -.075em;

@@ -16,6 +16,7 @@ test("resolves only a complete real combination", () => {
 });
 test("prices and discounts use integer minor units", () => {
   assert.match(formatMoney(2199, "EUR"), /21.99/);
+  assert.match(formatMoney(649700, "PKR"), /PKR\s*6,497$/);
   assert.equal(discountPercent(2199, 2699), 19);
   assert.equal(discountPercent(2199, 2000), undefined);
   assert.equal(2199 * 3, 6597);

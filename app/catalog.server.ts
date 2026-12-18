@@ -115,7 +115,7 @@ export async function getCatalogProducts(limit = 30): Promise<CardData[]> {
   });
 }
 export async function getNavigationData(): Promise<NavigationData> {
-  if (!catalogConfigured()) return { brand: "FORM", categories: [], features: [], products: [], hasFeatured: false };
+  if (!catalogConfigured()) return { brand: "MONTAGEPK", categories: [], features: [], products: [], hasFeatured: false };
   const [categories, settings, cards, memberships, announcements] = await Promise.all([
     read<{ id: string; slug: string; name: string; parent_id: string | null }>("categories", { select: "id,slug,name,parent_id", order: "sort_order.asc,name.asc" }),
     read<{ key: string; value: unknown }>("store_settings", { key: "in.(storefront_name,whatsapp_number)", select: "key,value" }),
@@ -124,7 +124,7 @@ export async function getNavigationData(): Promise<NavigationData> {
     read<{ id: string; message: string; destination: string | null; is_dismissible: boolean }>("announcements", { select: "id,message,destination,is_dismissible", order: "priority.desc,starts_at.desc", limit: "1" }).catch(() => []),
   ]);
   const configuredName = settings.find(item => item.key === "storefront_name")?.value;
-  const brand = typeof configuredName === "string" && configuredName.trim() ? configuredName.trim() : "FORM";
+  const brand = typeof configuredName === "string" && configuredName.trim() ? configuredName.trim() : "MONTAGEPK";
   const configuredPhone = settings.find(item => item.key === "whatsapp_number")?.value;
   const whatsappNumber = typeof configuredPhone === "string" && /^\d{8,15}$/.test(configuredPhone) ? configuredPhone : undefined;
   const activeAnnouncement = announcements[0];

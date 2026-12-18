@@ -41,7 +41,7 @@ export async function queryCatalog(filters: CatalogFilters): Promise<CatalogResu
     rows<VariantValue>("variant_option_values", "variant_id,value_id"),
   ]);
   const visible = products.filter(p => p.published_at && Date.parse(p.published_at) <= Date.now());
-  const currency = visible[0]?.currency ?? "USD";
+  const currency = visible[0]?.currency ?? "PKR";
   const activeCategories = categories.filter(c => c.is_active);
   const categoryIds = new Map(activeCategories.map(c => [c.slug, c.id]));
   const descendants = (id: string): string[] => [id, ...activeCategories.filter(c => c.parent_id === id).flatMap(c => descendants(c.id))];

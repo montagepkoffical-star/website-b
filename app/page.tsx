@@ -13,7 +13,7 @@ import "./categories/categories.css";
 import "./homepage/homepage.css";
 
 export const metadata: Metadata = {
-  title: "FORM | Everyday, made better.",
+  title: "MONTAGEPK | Everyday, made better.",
   description: "Thoughtfully selected essentials for your home, kitchen, tech and life on the go.",
   alternates: { canonical: "/" },
 };
