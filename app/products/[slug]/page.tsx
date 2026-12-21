@@ -1,9 +1,14 @@
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
+import { Suspense } from "react";
 import { getPublishedProduct, getRecommendedProducts } from "../../catalog.server";
 import ProductHero from "../../product-hero/ProductHero";
 import RecommendedProducts from "../../RecommendedProducts";
-export const instant = false;
+
+async function ProductRecommendations({ productId, currency }: { productId: string; currency: string }) {
+  const recommendations = await getRecommendedProducts(productId, currency);
+  return <RecommendedProducts products={recommendations} />;
+}
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const { slug } = await params;
@@ -16,6 +21,8 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
   const { slug } = await params;
   const result = await getPublishedProduct(slug);
   if (!result) notFound();
-  const recommendations = await getRecommendedProducts(result.id, result.hero.currency);
-  return <><ProductHero product={result.hero} /><RecommendedProducts products={recommendations} /></>;
+  return <>
+    <ProductHero product={result.hero} />
+    <Suspense fallback={null}><ProductRecommendations productId={result.id} currency={result.hero.currency} /></Suspense>
+  </>;
 }

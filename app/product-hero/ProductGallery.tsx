@@ -8,6 +8,7 @@ import type { ProductMedia } from "./types";
 export default function ProductGallery({ media, name, productId }: { media: ProductMedia[]; name: string; productId: string }) {
   const [index, setIndex] = useState(0);
   const [broken, setBroken] = useState<string[]>([]);
+  const [loaded, setLoaded] = useState<string[]>([]);
   const saved = useSyncExternalStore(callback => {
     window.addEventListener("storage", callback);
     window.addEventListener("wishlist-change", callback);
@@ -22,7 +23,10 @@ export default function ProductGallery({ media, name, productId }: { media: Prod
   const image = active?.mediaType === "video"
     ? <video key={active.id} className="gallery-video" src={active.src} poster={active.poster} controls autoPlay muted playsInline loop preload="metadata" aria-label={active.alt}>Your browser does not support video playback.</video>
     : active && !broken.includes(active.id)
-    ? <Image src={active.src} alt={active.alt} fill sizes="(min-width: 1024px) 58vw, 100vw" className="gallery-image" preload={index === 0} onError={() => setBroken(values => [...values, active.id])} />
+    ? <>
+        {!loaded.includes(active.id) && <div className="gallery-loading" aria-hidden="true" />}
+        <Image key={active.id} src={active.src} alt={active.alt} fill sizes="(min-width: 1024px) 58vw, 100vw" className={`gallery-image${loaded.includes(active.id) ? "" : " gallery-image-pending"}`} loading="lazy" fetchPriority="low" decoding="async" onLoad={() => setLoaded(values => values.includes(active.id) ? values : [...values, active.id])} onError={() => setBroken(values => [...values, active.id])} />
+      </>
     : <div className="gallery-empty" role="img" aria-label="Product image unavailable"><span>Product image unavailable</span><small>Original product media has not been supplied.</small></div>;
   return <div className="gallery">
     <div className="gallery-stage" tabIndex={media.length > 1 ? 0 : -1} onKeyDown={event => { if (event.key === "ArrowLeft") previous(); if (event.key === "ArrowRight") next(); }}

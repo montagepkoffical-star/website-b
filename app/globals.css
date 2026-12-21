@@ -359,6 +359,9 @@ a { color: inherit; }
 .service small { color: var(--semantic-content-secondary); }
 .gallery-stage { position: relative; width: 100%; aspect-ratio: 1; border-radius: var(--semantic-radius-media); background: var(--semantic-surface-subtle); overflow: hidden; touch-action: pan-y; }
 .gallery-image { object-fit: contain; }
+.gallery-image-pending { opacity: 0; }
+.gallery-loading { position: absolute; inset: 0; background: var(--semantic-surface-control); animation: product-skeleton-pulse 1.3s ease-in-out infinite alternate; }
+@media (prefers-reduced-motion: reduce) { .gallery-loading { animation: none; } }
 .gallery-video { display: block; width: 100%; height: 100%; object-fit: contain; background: #111; }
 .gallery-empty { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--semantic-space-tight); padding: var(--semantic-space-group); text-align: center; color: var(--semantic-content-secondary); }
 .gallery-empty small { font-size: var(--semantic-font-small); }
