@@ -13,7 +13,7 @@ type Quote = { lines: Line[]; subtotalMinor: number; discountMinor: number; tota
 const key = "local-cart-v1";
 const subscribe = (cb: () => void) => { window.addEventListener("cart-change", cb); window.addEventListener("storage", cb); return () => { window.removeEventListener("cart-change", cb); window.removeEventListener("storage", cb); }; };
 const read = () => localStorage.getItem(key) || "{}";
-function parse(raw: string): Record<string, number> { try { const value: unknown = JSON.parse(raw); if (!value || typeof value !== "object" || Array.isArray(value)) return {}; return Object.fromEntries(Object.entries(value).filter(([id, quantity]) => /^[a-f\d-]{36}$/i.test(id) && Number.isInteger(quantity) && Number(quantity) > 0 && Number(quantity) <= 99)); } catch { return {}; } }
+function parse(raw: string): Record<string, number> { try { const value: unknown = JSON.parse(raw); if (!value || typeof value !== "object" || Array.isArray(value)) return {}; return Object.fromEntries(Object.entries(value).filter(([id, quantity]) => /^[a-f\d-]{36}$/i.test(id) && Number.isInteger(quantity) && Number(quantity) > 0 && Number(quantity) <= 999)); } catch { return {}; } }
 async function quote(raw: string): Promise<Quote> { const lines = Object.entries(parse(raw)).map(([variantId, quantity]) => ({ variantId, quantity })); const response = await fetch("/api/checkout/quote", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ lines }), cache: "no-store" }); if (!response.ok) throw new Error("Couldn't load your cart. Please try again."); return response.json() as Promise<Quote>; }
 
 export default function CartDrawer() {

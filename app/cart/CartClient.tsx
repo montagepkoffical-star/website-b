@@ -14,7 +14,7 @@ type Removed = { variantId: string; quantity: number; name: string };
 const storageKey = "local-cart-v1";
 function subscribe(callback: () => void) { window.addEventListener("storage", callback); window.addEventListener("cart-change", callback); return () => { window.removeEventListener("storage", callback); window.removeEventListener("cart-change", callback); }; }
 function useCartRaw() { return useSyncExternalStore(subscribe, () => localStorage.getItem(storageKey) || "{}", () => "{}"); }
-function parseCart(raw: string): Record<string, number> { try { const parsed: unknown = JSON.parse(raw); if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return {}; return Object.fromEntries(Object.entries(parsed).filter(([id, value]) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id) && Number.isInteger(value) && Number(value) > 0 && Number(value) <= 99)); } catch { return {}; } }
+function parseCart(raw: string): Record<string, number> { try { const parsed: unknown = JSON.parse(raw); if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return {}; return Object.fromEntries(Object.entries(parsed).filter(([id, value]) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id) && Number.isInteger(value) && Number(value) > 0 && Number(value) <= 999)); } catch { return {}; } }
 function linesFor(raw: string) { return Object.entries(parseCart(raw)).map(([variantId, quantity]) => ({ variantId, quantity })); }
 async function getQuote(raw: string): Promise<Quote> { const response = await fetch("/api/checkout/quote", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ lines: linesFor(raw) }), cache: "no-store" }); const data = await response.json() as Quote & { message?: string }; if (!response.ok) throw new Error(data.message || "Could not load your cart."); return data; }
 function saveCart(cart: Record<string, number>) { localStorage.setItem(storageKey, JSON.stringify(cart)); window.dispatchEvent(new Event("cart-change")); }
@@ -58,7 +58,7 @@ export default function CartClient() {
 
   const changeQuantity = useCallback(async (variantId: string, quantity: number, removal = false) => {
     if (busy.current || checkingOut) return false;
-    if (!Number.isInteger(quantity) || quantity < 0 || quantity > 99) return false;
+    if (!Number.isInteger(quantity) || quantity < 0 || quantity > 999) return false;
     busy.current = true; setPendingId(variantId); setError(""); setStatus(removal ? "Removing item…" : "Updating quantity…");
     const currentCart = parseCart(localStorage.getItem(storageKey) || "{}");
     const oldQuantity = currentCart[variantId] || 0;

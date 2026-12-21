@@ -157,14 +157,14 @@ isOneToOne: false
                   ]
                 },"product_media": {
                   Row: {
-                    "alt_text": string | null,"external_url": string | null,"focal_x": number | null,"focal_y": number | null,"height": number | null,"id": string,"is_primary": boolean,"is_published": boolean,"media_type": string,"product_id": string,"sort_order": number,"storage_bucket": string | null,"storage_path": string | null,"variant_id": string | null,"width": number | null
+                    "alt_text": string | null,"external_url": string | null,"focal_x": number | null,"focal_y": number | null,"height": number | null,"id": string,"is_primary": boolean,"is_published": boolean,"media_type": string,"duration_seconds": number | null,"mime_type": string | null,"product_id": string,"sort_order": number,"storage_bucket": string | null,"storage_path": string | null,"variant_id": string | null,"width": number | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "alt_text"?: string | null,"external_url"?: string | null,"focal_x"?: number | null,"focal_y"?: number | null,"height"?: number | null,"id"?: string,"is_primary"?: boolean,"is_published"?: boolean,"media_type": string,"product_id": string,"sort_order"?: number,"storage_bucket"?: string | null,"storage_path"?: string | null,"variant_id"?: string | null,"width"?: number | null
+                    "alt_text"?: string | null,"external_url"?: string | null,"focal_x"?: number | null,"focal_y"?: number | null,"height"?: number | null,"id"?: string,"is_primary"?: boolean,"is_published"?: boolean,"media_type": string,"duration_seconds": number | null,"mime_type": string | null,"product_id": string,"sort_order"?: number,"storage_bucket"?: string | null,"storage_path"?: string | null,"variant_id"?: string | null,"width"?: number | null
                   }
                   Update: {
-                    "alt_text"?: string | null,"external_url"?: string | null,"focal_x"?: number | null,"focal_y"?: number | null,"height"?: number | null,"id"?: string,"is_primary"?: boolean,"is_published"?: boolean,"media_type"?: string,"product_id"?: string,"sort_order"?: number,"storage_bucket"?: string | null,"storage_path"?: string | null,"variant_id"?: string | null,"width"?: number | null
+                    "alt_text"?: string | null,"external_url"?: string | null,"focal_x"?: number | null,"focal_y"?: number | null,"height"?: number | null,"id"?: string,"is_primary"?: boolean,"is_published"?: boolean,"media_type"?: string,"duration_seconds"?: number | null,"mime_type"?: string | null,"product_id"?: string,"sort_order"?: number,"storage_bucket"?: string | null,"storage_path"?: string | null,"variant_id"?: string | null,"width"?: number | null
                   }
                   Relationships: [
                     {
