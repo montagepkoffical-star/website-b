@@ -387,6 +387,9 @@ a { color: inherit; }
 .sheet-close { position: absolute; right: var(--semantic-space-gutter); top: var(--semantic-space-group); }
 .sheet-action { width: 100%; min-height: var(--semantic-size-action); border: 0; border-radius: var(--semantic-radius-button); background: var(--semantic-surface-inverse); color: var(--semantic-content-inverse); font-weight: var(--semantic-weight-semibold); }
 @media (max-width: 767px) {
+  .product-hero { padding-bottom: calc(2 * var(--semantic-size-action) + var(--semantic-space-bottom) + var(--semantic-space-tight) + env(safe-area-inset-bottom)); }
+  .purchase-actions { grid-template-columns: minmax(0, 1fr); }
+  .purchase-whatsapp { display: none; }
   .product-hero { padding-top: var(--semantic-space-inline); }
   .product-grid { display: flex; flex-direction: column; }
   .product-gallery-column { order: 1; }
@@ -441,7 +444,10 @@ a { color: inherit; }
 .recommend-arrows { display: none; gap: var(--semantic-space-tight); }
 .recommend-arrows .icon-button { border: 1px solid var(--semantic-border-selected); }
 .recommend-rail { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: var(--semantic-space-group) var(--semantic-space-card-gap); }
-.recommend-card { display: flex; flex-direction: column; min-width: 0; }
+.recommend-card { position: relative; display: flex; flex-direction: column; min-width: 0; }
+.recommend-card-loading { position: absolute; z-index: 3; inset: 0; display: flex; align-items: center; justify-content: center; gap: var(--semantic-space-tight); border-radius: var(--semantic-radius-card-media); background: color-mix(in srgb, var(--semantic-surface-page) 88%, transparent); font-size: var(--semantic-font-small); font-weight: var(--semantic-weight-semibold); pointer-events: none; }
+.recommend-card-loading svg { width: 20px; height: 20px; animation: quick-add-spin 800ms linear infinite; }
+@media (prefers-reduced-motion: reduce) { .recommend-card-loading svg { animation: none; } }
 .recommend-media { position: relative; width: 100%; aspect-ratio: 1; border-radius: var(--semantic-radius-card-media); overflow: hidden; background: var(--semantic-surface-subtle); }
 .recommend-media > a { display: block; width: 100%; height: 100%; }
 .recommend-image { object-fit: contain; }
@@ -510,7 +516,7 @@ a { color: inherit; }
 .recommend-explore svg { width: var(--semantic-size-icon); height: var(--semantic-size-icon); }
 @media (max-width: 639px) {
   .recommend-explore { width: 100%; border: 1px solid var(--semantic-border-selected); border-radius: var(--semantic-radius-button); }
-  .recommendations { padding-bottom: calc(var(--semantic-size-action) + var(--semantic-size-hit) + var(--semantic-space-bottom) + env(safe-area-inset-bottom)); }
+  .recommendations { padding-bottom: calc(2 * var(--semantic-size-action) + var(--semantic-size-hit) + var(--semantic-space-bottom) + var(--semantic-space-tight) + env(safe-area-inset-bottom)); }
 }
 @media (max-width: 359px) { .recommend-rail { grid-template-columns: minmax(0,1fr); } }
 @media (min-width: 640px) and (max-width: 1023px) { .recommend-rail { grid-template-columns: repeat(3,minmax(0,1fr)); } }
