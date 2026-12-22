@@ -32,6 +32,7 @@
 .footer-policy-summaries p { max-width: var(--semantic-footer-copy-max); margin: var(--semantic-footer-link-gap) 0 0; color: var(--semantic-footer-muted); line-height: var(--semantic-line-body); }
 .footer-main { display: grid; gap: var(--semantic-footer-section-gap); margin-top: var(--semantic-footer-section-gap); }
 .footer-brand-name { display: inline-block; font-size: var(--semantic-header-logo-size); font-weight: var(--semantic-weight-bold); line-height: var(--semantic-line-title); text-decoration: none; }
+.footer-brand-name img { display: block; width: min(100%, 280px); height: auto; }
 .footer-brand p, .footer-contact p { max-width: var(--semantic-footer-copy-max); margin: var(--semantic-footer-control-gap) 0 0; color: var(--semantic-footer-muted); font-size: var(--semantic-footer-body-size); line-height: var(--semantic-line-body); }
 .footer-navigation { display: grid; min-width: 0; }
 .footer-link-group { min-width: 0; border-top: var(--semantic-footer-border-width) solid var(--semantic-footer-divider); }

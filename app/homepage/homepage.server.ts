@@ -1,7 +1,7 @@
 import "server-only";
 import { catalogConfigured } from "../catalog.server";
 
-export type HomeReview = { id: string; product_id: string; rating: number; display_name: string; title: string | null; body: string | null; published_at: string | null; sample?: boolean };
+export type HomeReview = { id: string; product_id: string | null; rating: number; display_name: string; title: string | null; body: string | null; published_at: string | null; sample?: boolean; verifiedPurchase?: boolean };
 export type Faq = { id: string; question: string; answer: string };
 export type EditorialCampaign = { id:string; heading:string; body:string; desktop_media_path:string; mobile_media_path:string; media_alt:string; categorySlug:string; links:{product_id:string;display_order:number;desktop_x:number|null;desktop_y:number|null;mobile_x:number|null;mobile_y:number|null}[] };
 export type HomepageExtras = { reviews: HomeReview[]; faqs: Faq[]; editorial?:EditorialCampaign; whatsappNumber?: string; paymentSummary?: string };
