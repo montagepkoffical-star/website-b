@@ -26,15 +26,15 @@ export function useProductOpening() {
   };
 }
 
-type Props = Omit<ComponentProps<typeof Link>, "href"> & { href: string };
+type Props = Omit<ComponentProps<typeof Link>, "href"> & { href: string; openingLabel?: string };
 
-export default function ProductOpeningLink({ children, className, onClick, onPointerDown, onPointerCancel, onKeyDown, ...props }: Props) {
+export default function ProductOpeningLink({ children, className, openingLabel = "Opening product…", onClick, onPointerDown, onPointerCancel, onKeyDown, ...props }: Props) {
   const { opening, openingEvents } = useProductOpening();
   return <Link {...props} className={`${className ?? ""} product-opening-link`.trim()} aria-busy={opening}
     onPointerDown={event => { onPointerDown?.(event); if (!event.defaultPrevented) openingEvents.onPointerDown(event); }}
     onPointerCancel={event => { onPointerCancel?.(event); openingEvents.onPointerCancel(); }}
     onKeyDown={event => { onKeyDown?.(event); if (!event.defaultPrevented) openingEvents.onKeyDown(event); }}
     onClick={event => { onClick?.(event); openingEvents.onClick(event); }}>
-    {children}{opening && <span className="product-opening-indicator" role="status"><LoaderCircle aria-hidden />Opening product…</span>}
+    {children}{opening && <span className="product-opening-indicator" role="status"><LoaderCircle aria-hidden />{openingLabel}</span>}
   </Link>;
 }
