@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { catalogConfigured } from "../../../catalog.server";
-import { quantityQuote } from "../../../quantity-break/pricing";
+import { quantityQuote, STORE_QUANTITY_BREAKS } from "../../../quantity-break/pricing";
 
 type Variant = { id: string; sku: string; title: string | null; price_minor: number; stock_quantity: number | null; availability_status: string; is_active: boolean; products: { id: string; name: string; slug: string; currency: string; status: string } };
 type Media = { product_id: string; variant_id: string | null; media_type: string; storage_bucket: string | null; storage_path: string | null; external_url: string | null; alt_text: string | null; width: number | null; height: number | null };
@@ -35,11 +35,12 @@ export async function POST(request: Request) {
   const result = (lines as InputLine[]).map(line => {
     const row = rows.find(item => item.id === line.variantId);
     const basePriceMinor = row?.price_minor ?? 0;
-    const quoted = row ? quantityQuote(basePriceMinor, line.quantity, []) : null;
+    const quoted = row ? quantityQuote(basePriceMinor, line.quantity, STORE_QUANTITY_BREAKS) : null;
+    const next = STORE_QUANTITY_BREAKS.find(tier => tier.minimum > line.quantity && tier.minimum <= (row?.stock_quantity ?? 0));
     const eligibleMedia = media.filter(item => item.product_id === row?.products.id && item.media_type === "image" && item.width && item.height && ((item.storage_bucket === "product-media" && item.storage_path) || item.external_url));
     const productMedia = eligibleMedia.find(item => item.variant_id === line.variantId) ?? eligibleMedia.find(item => item.variant_id === null);
     const image = productMedia ? { src: productMedia.external_url || `${url}/storage/v1/object/public/${productMedia.storage_bucket}/${productMedia.storage_path}`, alt: productMedia.alt_text || row?.products.name || "", width: productMedia.width!, height: productMedia.height! } : null;
-    return { variantId: line.variantId, quantity: line.quantity, name: row?.products.name ?? "Unavailable item", slug: row?.products.slug ?? "", variant: row?.title || row?.sku || "", currency: row?.products.currency ?? "", priceMinor: quoted?.unitMinor ?? basePriceMinor, basePriceMinor, lineTotalMinor: quoted?.totalMinor ?? basePriceMinor * line.quantity, discountMinor: quoted?.savingsMinor ?? 0, discountPercent: quoted?.tier.percentOff ?? 0, nextTier: null, image, stock: row?.stock_quantity ?? 0, available: !!row && row.is_active && row.products.status === "active" && row.availability_status === "available" && row.stock_quantity !== null && row.stock_quantity >= line.quantity };
+    return { variantId: line.variantId, quantity: line.quantity, name: row?.products.name ?? "Unavailable item", slug: row?.products.slug ?? "", variant: row?.title || row?.sku || "", currency: row?.products.currency ?? "", priceMinor: quoted?.unitMinor ?? basePriceMinor, basePriceMinor, lineTotalMinor: quoted?.totalMinor ?? basePriceMinor * line.quantity, discountMinor: quoted?.savingsMinor ?? 0, discountPercent: quoted?.tier.percentOff ?? 0, nextTier: next ? { additional: next.minimum - line.quantity, percentOff: next.percentOff } : null, image, stock: row?.stock_quantity ?? 0, available: !!row && row.is_active && row.products.status === "active" && row.availability_status === "available" && row.stock_quantity !== null && row.stock_quantity >= line.quantity };
   });
   const currencies = new Set(result.map(line => line.currency));
   const subtotalMinor = result.reduce((sum, line) => sum + line.basePriceMinor * line.quantity, 0);

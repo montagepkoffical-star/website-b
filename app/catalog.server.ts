@@ -1,5 +1,6 @@
 import "server-only";
 import type { ProductHeroData } from "./product-hero/types";
+import { STORE_QUANTITY_BREAKS } from "./quantity-break/pricing";
 
 type ProductRow = { id: string; slug: string; name: string; short_description: string | null; description?: string | null; card_attribute: string | null; currency: string; created_at?: string; published_at?: string | null; is_featured?: boolean };
 type VariantRow = { id: string; product_id: string; sku: string; price_minor: number; compare_at_price_minor: number | null; stock_quantity: number | null; availability_status: string; is_default: boolean; is_active: boolean };
@@ -56,6 +57,7 @@ export async function getPublishedProduct(slug: string): Promise<{ hero: Product
   const videoPoster = firstImage ? catalogMediaUrl(firstImage) : undefined;
   const hero: ProductHeroData = {
     id: product.id, name: product.name, currency: product.currency, description: product.description ?? product.short_description ?? undefined,
+    quantityBreaks: STORE_QUANTITY_BREAKS,
     breadcrumbs: [{ label: product.name }],
     options: options.map(option => ({ id: option.id, label: option.name, values: values.filter(value => value.option_id === option.id).map(value => ({ id: value.id, label: value.label, swatch: value.swatch_hex ?? undefined })) })),
     variants: variants.filter(v => v.is_active).map(v => ({ id: v.id, sku: v.sku, choices: Object.fromEntries(mappings.filter(map => map.variant_id === v.id).map(map => [map.option_id,map.value_id])), priceMinor: v.price_minor, compareAtMinor: v.compare_at_price_minor ?? undefined, stock: v.availability_status === "available" ? v.stock_quantity : 0, mediaIds: [] })),

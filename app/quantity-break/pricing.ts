@@ -1,5 +1,11 @@
 export type QuantityBreak = { minimum: number; percentOff: number };
 
+export const STORE_QUANTITY_BREAKS: QuantityBreak[] = [
+  { minimum: 1, percentOff: 0 },
+  { minimum: 2, percentOff: 10 },
+  { minimum: 3, percentOff: 15 },
+];
+
 export function validBreaks(value: readonly QuantityBreak[] | undefined): QuantityBreak[] {
   if (!value?.length || value[0]?.minimum !== 1 || value[0]?.percentOff !== 0) return [];
   const sorted = [...value].sort((a, b) => a.minimum - b.minimum);

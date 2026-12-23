@@ -1,6 +1,13 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { quantityQuote, validBreaks } from "./pricing.ts";
+import { quantityQuote, validBreaks, STORE_QUANTITY_BREAKS } from "./pricing.ts";
+
+test("store offer gives 10 percent for two and 15 percent for three or more", () => {
+  assert.equal(quantityQuote(15400, 1, STORE_QUANTITY_BREAKS)?.totalMinor, 15400);
+  assert.equal(quantityQuote(15400, 2, STORE_QUANTITY_BREAKS)?.totalMinor, 27720);
+  assert.equal(quantityQuote(15400, 3, STORE_QUANTITY_BREAKS)?.totalMinor, 39270);
+  assert.equal(quantityQuote(15400, 4, STORE_QUANTITY_BREAKS)?.totalMinor, 52360);
+});
 
 const tiers = [{ minimum: 1, percentOff: 0 }, { minimum: 2, percentOff: 10 }, { minimum: 3, percentOff: 20 }];
 test("fixture thresholds and totals use one unit rounding rule", () => {

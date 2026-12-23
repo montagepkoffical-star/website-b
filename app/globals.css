@@ -447,7 +447,11 @@ a { color: inherit; }
 .recommend-card { position: relative; display: flex; flex-direction: column; min-width: 0; }
 .recommend-card-loading { position: absolute; z-index: 3; inset: 0; display: flex; align-items: center; justify-content: center; gap: var(--semantic-space-tight); border-radius: var(--semantic-radius-card-media); background: color-mix(in srgb, var(--semantic-surface-page) 88%, transparent); font-size: var(--semantic-font-small); font-weight: var(--semantic-weight-semibold); pointer-events: none; }
 .recommend-card-loading svg { width: 20px; height: 20px; animation: quick-add-spin 800ms linear infinite; }
+.product-opening-link { position: relative; }
+.product-opening-indicator { position: absolute; z-index: 4; inset: 0; display: flex; align-items: center; justify-content: center; gap: 8px; padding: 12px; border-radius: inherit; background: color-mix(in srgb, var(--semantic-surface-page) 94%, transparent); color: var(--semantic-content-primary); font-size: var(--semantic-font-small); font-weight: var(--semantic-weight-semibold); text-align: center; pointer-events: none; }
+.product-opening-indicator svg { width: 20px; height: 20px; flex: none; animation: quick-add-spin 800ms linear infinite; }
 @media (prefers-reduced-motion: reduce) { .recommend-card-loading svg { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .product-opening-indicator svg { animation: none; } }
 .recommend-media { position: relative; width: 100%; aspect-ratio: 1; border-radius: var(--semantic-radius-card-media); overflow: hidden; background: var(--semantic-surface-subtle); }
 .recommend-media > a { display: block; width: 100%; height: 100%; }
 .recommend-image { object-fit: contain; }
