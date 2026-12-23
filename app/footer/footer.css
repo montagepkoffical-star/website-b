@@ -50,6 +50,9 @@
 .footer-whatsapp svg { width: var(--semantic-size-icon); height: var(--semantic-size-icon); }
 .footer-whatsapp:hover { background: var(--semantic-footer-service-surface); }
 .footer-wordmark { margin-top: var(--semantic-footer-section-gap); font-size: var(--semantic-footer-wordmark-size); font-weight: var(--semantic-weight-bold); line-height: var(--semantic-footer-wordmark-line); letter-spacing: var(--semantic-footer-wordmark-tracking); text-align: center; overflow-wrap: anywhere; }
+.footer-wordmark-logo { display: flex; justify-content: center; width: fit-content; margin: var(--semantic-footer-content-gap) auto 0; border-radius: var(--semantic-footer-radius-control); }
+.footer-wordmark-logo img { display: block; width: clamp(48px, 6vw, 88px); height: auto; }
+.footer-wordmark-logo:focus-visible { outline: 2px solid currentColor; outline-offset: 6px; }
 .footer-legal { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--semantic-footer-control-gap) var(--semantic-footer-section-gap); margin-top: var(--semantic-footer-content-gap); padding-top: var(--semantic-footer-content-gap); border-top: var(--semantic-footer-border-width) solid var(--semantic-footer-divider); color: var(--semantic-footer-muted); font-size: var(--semantic-footer-small-size); line-height: var(--semantic-line-body); text-align: center; }
 @media (max-width: 359px) { .footer-services { grid-template-columns: minmax(0, 1fr); } .footer-service, .footer-service:nth-child(odd), .footer-service:nth-child(-n+2) { border-right: 0; border-bottom: var(--semantic-footer-border-width) solid var(--semantic-footer-divider); } .footer-service:last-child { border-bottom: 0; } }
 @media (min-width: 640px) { .footer-newsletter-form { grid-template-columns: minmax(0, 1fr) auto; } .footer-newsletter-form button { width: auto; } }

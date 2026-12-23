@@ -3,7 +3,6 @@ import { catalogConfigured, getCatalogProducts, getCategoryDirectory } from "./c
 import { getFooterPublicData } from "./footer/footer.repository";
 import { getHomepageExtras } from "./homepage/homepage.server";
 import HomepageHero from "./homepage/HomepageHero";
-import FeaturedProductsSection from "./homepage/FeaturedProductsSection";
 import EditorialShoppingSection from "./homepage/EditorialShoppingSection";
 import StoreBenefitsSection from "./homepage/StoreBenefitsSection";
 import CustomerReviewsSection from "./homepage/CustomerReviewsSection";
@@ -41,7 +40,6 @@ export default async function Home() {
   return <main className="homepage">
     <HomepageHero media={products.find(item => item.slug === "demo-solid-bottle")?.media} />
     <ShopByCategorySection categories={categories.categories.filter(item => !item.parentId).slice(0, 5)} total={categories.total} />
-    <FeaturedProductsSection products={products} />
     <EditorialShoppingSection products={products} campaign={content.editorial} />
     <StoreBenefitsSection shippingSummary={policy.shippingSummary} returnsSummary={policy.returnsSummary} paymentSummary={content.paymentSummary} whatsappNumber={content.whatsappNumber} />
     <CustomerReviewsSection reviews={[...suppliedReviews, ...content.reviews]} products={products} />
