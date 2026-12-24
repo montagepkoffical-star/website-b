@@ -173,7 +173,7 @@ with (UPLOAD / "media-upload-manifest.csv").open("w", encoding="utf-8", newline=
 
 (UPLOAD / "README.md").write_text("""# HHC media prepared for Supabase
 
-Upload the contents of the `hhc` folder to the existing `product-media` bucket, retaining the `hhc/<product slug>/<filename>` paths. There are 424 distinct images and 34 videos across 82 active products. The included CSV gives each file's destination and SHA-256.
+Upload the `hhc` folder into the root of the existing `product-media` bucket, retaining the `hhc/<product slug>/<filename>` paths. There are 424 distinct images and 34 videos across 82 active products. The included CSV gives each file's destination and SHA-256.
 
 The database media rows are staged but unpublished while files are absent. After uploading, run `scripts/activate_hhc_media.sql` from the GitHub repository in the Supabase SQL Editor. It publishes only rows whose Storage objects exist. Existing published images stay available until then.
 
