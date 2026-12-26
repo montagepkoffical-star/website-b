@@ -102,7 +102,7 @@ export async function GET(request: Request) {
     || !process.env.CRON_SECRET) return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
   try {
     const response = await adminFetch(`orders?confirmed_at=not.is.null&meta_purchase_sent_at=is.null&select=id&order=confirmed_at.asc&limit=25`);
-    if (!response.ok) throw new Error("Purchase retry lookup failed");
+    if (!response.ok) throw new Error(`Purchase retry lookup failed: ${response.status}`);
     const orders = await response.json() as { id: string }[];
     const results = [];
     for (const order of orders) {
@@ -110,7 +110,8 @@ export async function GET(request: Request) {
       catch { results.push({ id: order.id, result: "retry needed" }); }
     }
     return NextResponse.json({ results });
-  } catch {
+  } catch (error) {
+    console.error("Purchase retry failed", error instanceof Error ? error.message : "unknown error");
     return NextResponse.json({ message: "Purchase retry unavailable" }, { status: 503 });
   }
 }

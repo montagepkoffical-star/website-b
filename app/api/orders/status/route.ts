@@ -25,7 +25,7 @@ export async function POST(request: Request) {
   try {
     const id = encodeURIComponent(String(body.orderId));
     const currentResponse = await adminFetch(`orders?id=eq.${id}&select=id,status,status_updated_at&limit=1`);
-    if (!currentResponse.ok) throw new Error("Order lookup failed");
+    if (!currentResponse.ok) throw new Error(`Order lookup failed: ${currentResponse.status}`);
     const current = (await currentResponse.json() as Pick<OrderRow, "id" | "status" | "status_updated_at">[])[0];
     if (!current) return NextResponse.json({ message: "Order not found" }, { status: 404 });
     if (current.status === body.status) return NextResponse.json({ status: current.status, statusUpdatedAt: current.status_updated_at });
@@ -41,7 +41,8 @@ export async function POST(request: Request) {
     const changed = (await response.json() as Pick<OrderRow, "status" | "status_updated_at">[])[0];
     if (!changed) return NextResponse.json({ message: "Order changed in Supabase" }, { status: 409 });
     return NextResponse.json({ status: changed.status, statusUpdatedAt: changed.status_updated_at });
-  } catch {
+  } catch (error) {
+    console.error("Order status sync failed", error instanceof Error ? error.message : "unknown error");
     return NextResponse.json({ message: "Status sync is unavailable" }, { status: 503 });
   }
 }
