@@ -1,27 +1,18 @@
-# Send new MontagePK orders to Google Sheets
+# Connect Supabase orders and Google Sheets
 
-The website saves orders in Supabase first. The Sheet is a second copy for
-operations. This setup uses a Supabase `orders` INSERT webhook and a Google Apps
-Script web app owned by `montagepkoffical@gmail.com`.
+The spreadsheet ID is in `google-sheets-orders.gs`. Supabase is the source of truth for status. The Sheet is an editable operations view; only edits to the **Status** column are sent back to Supabase.
 
-1. Sign in to `montagepkoffical@gmail.com` and open the supplied spreadsheet.
-2. Open **Extensions → Apps Script**. Replace the starter code with
-   `google-sheets-orders.gs` from this folder and save it.
-3. In **Project Settings → Script properties**, add `WEBHOOK_SECRET` with a new,
-   long random value. Keep it private.
-4. Choose **Deploy → New deployment → Web app**. Set **Execute as: Me** and
-   **Who has access: Anyone** so Supabase can call it. Authorize the script using
-   the montagepk Google account. Copy the deployment URL ending in `/exec`.
-5. In the Supabase project, open **Database → Webhooks → Create a new webhook**.
-   Name it `orders_to_google_sheet`, choose table `public.orders`, event `INSERT`,
-   method `POST`, and set the URL to the Apps Script deployment URL followed by
-   `?token=YOUR_WEBHOOK_SECRET`. Keep the URL and token private.
-6. Place a small test order through checkout. Confirm it appears once in the
-   `orders` table and once in the spreadsheet's `Orders` tab. If the Sheet is
-   missing a row, inspect Supabase webhook delivery logs and Apps Script
-   **Executions**. The order remains saved in Supabase even if the Sheet sync fails.
+## One-time setup in the Google account that owns the Sheet
 
-The script creates the `Orders` tab and its headers on the first delivery. It
-uses the order UUID to avoid duplicate rows on repeated webhook deliveries.
-The webhook is configured only for inserts; later status changes remain in
-Supabase until a separate update sync is added.
+1. Open the spreadsheet as `montagepkoffical@gmail.com`. Remove its existing **anyone with link: editor** sharing permission. Grant access only to named staff who should see customer details.
+2. Open **Extensions → Apps Script**. Replace the starter code with `google-sheets-orders.gs` and save.
+3. In **Project Settings → Script properties**, create:
+   - `WEBHOOK_SECRET`: the `SHEET_WEBHOOK_SECRET` value from the site's ignored `.env.local`.
+   - `STATUS_SYNC_URL`: `https://montagepk.com/api/orders/status`.
+   - `STATUS_SYNC_SECRET`: the `SHEET_STATUS_SECRET` value from the site's ignored `.env.local`.
+4. Run `installStatusEditTrigger` once in the Apps Script editor and approve its permissions. This is an **installable** trigger because it uses `UrlFetchApp` to call the website.
+5. Choose **Deploy → New deployment → Web app**, **Execute as: Me** and **Who has access: Anyone**. Copy the `/exec` URL. The web app rejects requests without the secret; keep the URL with its token private.
+6. In Supabase **Database → Webhooks**, create `orders_to_google_sheet` for `public.orders` with **INSERT and UPDATE**, method POST. Set URL to `<Apps Script /exec URL>?token=<SHEET_WEBHOOK_SECRET>`.
+7. Place an order, confirm it from the Sheet, and verify `public.orders.status` becomes `confirmed`, the Sheet still shows `confirmed`, and `meta_purchase_sent_at` is populated. Then test a Supabase status change and verify the Sheet updates.
+
+The script creates an `Orders` tab with headers on its first webhook delivery. It matches rows by `Order ID`, updates Status for existing rows, and appends missing rows. Programmatic Sheet writes do not fire the installable edit trigger. Other customer and price columns should be treated as read-only: editing them in the Sheet does not update Supabase.

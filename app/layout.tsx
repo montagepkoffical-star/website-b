@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import localFont from "next/font/local";
+import Script from "next/script";
 import { Analytics } from "@vercel/analytics/next";
 import "./globals.css";
 import "./header/header.css";
@@ -7,6 +8,7 @@ import "./footer/footer.css";
 import SiteHeader from "./header/SiteHeader";
 import SiteFooter from "./footer/SiteFooter";
 import CartDrawer from "./cart/CartDrawer";
+import { MetaPixel } from "./meta-pixel";
 import { getNavigationData, type NavigationData } from "./catalog.server";
 
 export const instant = false;
@@ -25,5 +27,16 @@ const optika = localFont({
 export const metadata: Metadata = { title: "MONTAGEPK", description: "Thoughtfully selected everyday essentials." };
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const navigation: NavigationData = await getNavigationData().catch(() => ({ brand: "MONTAGEPK", categories: [], features: [], products: [], hasFeatured: false }));
-  return <html lang="en" className={optika.variable}><body><SiteHeader data={navigation} />{children}<SiteFooter navigation={navigation} /><CartDrawer /><Analytics /></body></html>;
+  return <html lang="en" className={optika.variable}><body>
+    <Script id="google-tag-manager" strategy="afterInteractive">{`
+      (function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':
+      new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],
+      j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;
+      j.src='https://www.googletagmanager.com/gtm.js?id='+i+dl;
+      f.parentNode.insertBefore(j,f);
+      })(window,document,'script','dataLayer','GTM-W6JBCMFV');
+    `}</Script>
+    <noscript><iframe src="https://www.googletagmanager.com/ns.html?id=GTM-W6JBCMFV" height="0" width="0" style={{ display: "none", visibility: "hidden" }} title="Google Tag Manager" /></noscript>
+    <SiteHeader data={navigation} />{children}<SiteFooter navigation={navigation} /><CartDrawer /><Analytics /><MetaPixel />
+  </body></html>;
 }

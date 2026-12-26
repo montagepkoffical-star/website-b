@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { catalogConfigured } from "../../../catalog.server";
 import { formatMoney, whatsappUrl } from "../../../product-hero/utils";
+import { orderMetaContext, sendOrderLead } from "./meta-capi";
+import { adminConfig, adminFetch } from "../../orders/supabase-admin";
 
 type OrderInput = {
   channel?: unknown;
@@ -64,8 +66,20 @@ export async function POST(request: Request) {
   }
 
   const saved = await response.json() as SavedOrder;
+  if (adminConfig()) {
+    try {
+      const contextResponse = await adminFetch(`orders?id=eq.${encodeURIComponent(saved.orderId)}`, {
+        method: "PATCH",
+        body: JSON.stringify({ meta_context: orderMetaContext(request) }),
+      });
+      if (!contextResponse.ok) console.error("Could not save Meta order context", contextResponse.status);
+    } catch {
+      console.error("Could not save Meta order context");
+    }
+  }
+  await sendOrderLead(request, saved, body.fields as Record<string, unknown>);
   const link = phone ? whatsappUrl(phone,
     `Hello MontagePK, I placed order #${saved.orderNumber} for ${formatMoney(saved.totalMinor, saved.currency)}. Please confirm it.`) : undefined;
-  return NextResponse.json({ orderNumber: saved.orderNumber, totalMinor: saved.totalMinor,
+  return NextResponse.json({ orderId: saved.orderId, orderNumber: saved.orderNumber, totalMinor: saved.totalMinor,
     currency: saved.currency, whatsappUrl: link ?? null }, { headers: { "cache-control": "no-store" } });
 }
