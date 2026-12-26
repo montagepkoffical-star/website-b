@@ -58,7 +58,7 @@ export default function ProductHero({ product }: { product: ProductHeroData }) {
     }
     setChoices(updated);
     const nextVariant = resolveVariant(product, updated);
-    setError(cleared.length ? `Choose ${cleared.join(", ")} again for this combination.` : nextVariant?.stock !== null && nextVariant?.stock !== undefined && nextVariant.stock < quantity ? `Only ${nextVariant.stock} available in this selection. Decrease the quantity to continue.` : "");
+    setError(cleared.length ? `Choose ${cleared.join(", ")} again for this combination.` : nextVariant?.stock !== null && nextVariant?.stock !== undefined && nextVariant.stock < quantity ? "This quantity is unavailable for the selected options." : "");
     // Preserve the chosen quantity across a variant change; inventory is checked below.
   }
   async function act(action: PurchaseIntent) {
@@ -88,7 +88,7 @@ export default function ProductHero({ product }: { product: ProductHeroData }) {
       <div className="product-gallery-column"><ProductGallery media={selectedMedia} name={product.name} productId={product.id} /></div>
       <div className="product-details">
         {product.breadcrumbs?.length ? <nav className="breadcrumbs" aria-label="Breadcrumb">{product.breadcrumbs.map((crumb, index) => <span key={index}>{index > 0 && <span className="breadcrumb-divider" aria-hidden>›</span>}{crumb.href ? <a href={crumb.href}>{crumb.label}</a> : <span aria-current={index === product.breadcrumbs!.length - 1 ? "page" : undefined}>{crumb.label}</span>}</span>)}</nav> : null}
-        <div className="identity"><h1>{product.name}</h1>{variant && <p className="sku">SKU {variant.sku}</p>}</div>
+        <div className="identity"><h1>{product.name}</h1></div>
         {product.rating && product.rating.count > 0 && <div className="rating" aria-label={`Rated ${product.rating.average} out of 5 from ${product.rating.count} reviews`}><span aria-hidden>★★★★★</span><span>{product.rating.average.toFixed(1)} ({product.rating.count} reviews)</span></div>}
         <div className="price-row">{variant ? <><strong className="price">{formatMoney(variant.priceMinor, product.currency)}</strong>{variant.compareAtMinor && variant.compareAtMinor > variant.priceMinor && <s className="compare-price">{formatMoney(variant.compareAtMinor, product.currency)}</s>}{discount && <span className="discount">Save {discount}%</span>}</> : minimum !== undefined ? <><strong className="price">{minimum === maximum ? formatMoney(minimum, product.currency) : `From ${formatMoney(minimum, product.currency)}`}</strong><span className="price-help">Select options for price and availability</span></> : <span>Price unavailable</span>}</div>
         {variant && <QuantityBreakSelector breaks={product.quantityBreaks} priceMinor={variant.priceMinor} currency={product.currency} quantity={quantity} stock={variant.stock} onQuantityChange={setQuantity} />}
@@ -96,9 +96,9 @@ export default function ProductHero({ product }: { product: ProductHeroData }) {
         {!!product.highlights?.length && <div className="highlights">{product.highlights.map(item => { const Icon = highlightIcons[item.icon]; return <div key={item.label} className="highlight"><span className="feature-icon"><Icon aria-hidden /></span><span>{item.label}</span></div>; })}</div>}
         <ProductOptions product={product} choices={choices} onChoice={choose} error={error} scope="main" />
         <section className="stock-purchase" aria-label="Purchase details">
-          <p className="stock-status">{variant ? variant.stock === null ? "Availability needs confirmation" : variant.stock > 0 ? `${variant.stock} in stock` : "Out of stock" : "Choose options to check availability"}</p>
+          <p className="stock-status">{variant ? variant.stock === null ? "Availability needs confirmation" : variant.stock > 0 ? "In stock" : "Out of stock" : "Choose options to check availability"}</p>
           <div className="quantity-row"><div><h2>Quantity</h2><p>Choose your quantity</p></div><div className="quantity-control"><button aria-label="Decrease quantity" disabled={quantity <= 1} onClick={() => setQuantity(value => value - 1)}><Minus aria-hidden /></button><output aria-label="Quantity">{quantity}</output><button aria-label="Increase quantity" disabled={!variant || variant.stock === null || quantity >= variant.stock} onClick={() => setQuantity(value => value + 1)}><Plus aria-hidden /></button></div></div>
-          {variant?.stock !== null && variant?.stock !== undefined && variant.stock > 0 && quantity >= variant.stock && <p className="quantity-limit" role="status">Maximum available quantity reached ({variant.stock}).</p>}
+          {variant?.stock !== null && variant?.stock !== undefined && variant.stock > 0 && quantity >= variant.stock && <p className="quantity-limit" role="status">Maximum available quantity reached.</p>}
           {variant && <div className="subtotal" aria-live="polite"><span>Product subtotal</span><strong>{formatMoney(tierQuote?.totalMinor ?? variant.priceMinor * quantity, product.currency)}</strong></div>}
         </section>
         <PurchaseActions onAction={action => void act(action)} disabled={adding || !!variant && (variant.stock === null || variant.stock < quantity)} reason={adding ? "Adding to cart…" : "Choose options and quantity. Orders are completed in checkout."} footerVisible={footerVisible} identity={recommendVisible ? { name: product.name, detail: product.options.map(option => option.values.find(value => value.id === choices[option.id])?.label).filter(Boolean).join(" · "), price: variant ? formatMoney(tierQuote?.totalMinor ?? variant.priceMinor * quantity, product.currency) : undefined, image: selectedMedia.find(item => item.mediaType !== "video")?.src } : undefined} />
