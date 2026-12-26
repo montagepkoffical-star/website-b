@@ -15,7 +15,7 @@ const sortOptions: { id: CatalogSort; label: string; description: string }[] = [
   { id: "price-desc", label: "Price: High to low", description: "Highest-priced products first." },
 ];
 const sortIcons = { featured: Star, newest: Sparkles, "price-asc": TrendingUp, "price-desc": TrendingDown };
-function money(minor: number, currency: string) { return new Intl.NumberFormat("en-US", { style: "currency", currency, maximumFractionDigits: 0 }).format(minor / 100); }
+function money(minor: number, currency: string) { return new Intl.NumberFormat("en-US", { style: "currency", currency, minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(minor / 100); }
 function countActive(f: CatalogFilters) { return f.categories.length + f.colors.length + Number(f.minPrice !== undefined || f.maxPrice !== undefined) + Number(f.inStock) + Number(f.onSale); }
 function clearFacets(f: CatalogFilters): CatalogFilters { return { ...f, categories: [], colors: [], minPrice: undefined, maxPrice: undefined, inStock: false, onSale: false, page: 1 }; }
 
