@@ -6,7 +6,7 @@ const pageSize = 12;
 
 type Product = { id: string; slug: string; name: string; short_description: string | null; card_attribute: string | null; currency: string; created_at: string; published_at: string | null; is_featured: boolean };
 type Variant = { id: string; product_id: string; price_minor: number; compare_at_price_minor: number | null; stock_quantity: number | null; availability_status: string; is_active: boolean; is_default: boolean };
-type Media = { product_id: string; storage_bucket: string | null; storage_path: string | null; external_url: string | null; alt_text: string | null; width: number | null; height: number | null; is_published: boolean; sort_order: number };
+type Media = { product_id: string; storage_bucket: string | null; storage_path: string | null; external_url: string | null; alt_text: string | null; width: number | null; height: number | null; is_published: boolean; sort_order: number; is_primary: boolean };
 type Category = { id: string; slug: string; name: string; is_active: boolean; parent_id: string | null; sort_order: number };
 type Membership = { product_id: string; category_id: string };
 type Option = { id: string; product_id: string; key: string; name: string };
@@ -33,7 +33,7 @@ export async function queryCatalog(filters: CatalogFilters): Promise<CatalogResu
   const [products, variants, media, categories, memberships, options, values, mappings] = await Promise.all([
     rows<Product>("products", "id,slug,name,short_description,card_attribute,currency,created_at,published_at,is_featured", { status: "eq.active" }),
     rows<Variant>("product_variants", "id,product_id,price_minor,compare_at_price_minor,stock_quantity,availability_status,is_active,is_default"),
-    rows<Media>("product_media", "id,product_id,storage_bucket,storage_path,external_url,alt_text,width,height,is_published,sort_order", { is_published: "eq.true" }),
+    rows<Media>("product_media", "id,product_id,storage_bucket,storage_path,external_url,alt_text,width,height,is_published,sort_order,is_primary", { is_published: "eq.true" }),
     rows<Category>("categories", "id,slug,name,is_active,parent_id,sort_order", { is_active: "eq.true" }),
     rows<Membership>("product_categories", "product_id,category_id"),
     rows<Option>("product_options", "id,product_id,key,name"),
@@ -63,7 +63,7 @@ export async function queryCatalog(filters: CatalogFilters): Promise<CatalogResu
   eligible.sort((a,b) => { const p = a.product, q = b.product; let diff = 0; if (filters.sort === "price-asc") diff = a.variant.price_minor - b.variant.price_minor; else if (filters.sort === "price-desc") diff = b.variant.price_minor - a.variant.price_minor; else if (filters.sort === "newest") diff = (q.published_at ?? q.created_at).localeCompare(p.published_at ?? p.created_at); else diff = Number(q.is_featured) - Number(p.is_featured) || (q.published_at ?? q.created_at).localeCompare(p.published_at ?? p.created_at); return diff || p.id.localeCompare(q.id); });
   const start = (filters.page - 1) * pageSize;
   const items: CardData[] = eligible.slice(start, start + pageSize).map(({ product: p, variant: v }) => {
-    const photo = media.filter(m => m.product_id === p.id && m.width && m.height && (m.external_url || m.storage_bucket === "product-media" && m.storage_path)).sort((a,b) => a.sort_order - b.sort_order)[0];
+    const photo = media.filter(m => m.product_id === p.id && m.width && m.height && (m.external_url || m.storage_bucket === "product-media" && m.storage_path)).sort((a,b) => Number(b.is_primary) - Number(a.is_primary) || a.sort_order - b.sort_order)[0];
     return { id: p.id, slug: p.slug, name: p.name, attribute: p.card_attribute ?? p.short_description ?? undefined, category: activeCategories.find(c => categoryMap.get(p.id)?.has(c.id))?.name, currency: p.currency, priceMinor: v.price_minor, compareAtMinor: v.compare_at_price_minor ?? undefined, media: photo ? { src: catalogMediaUrl(photo), alt: photo.alt_text || p.name, width: photo.width!, height: photo.height! } : undefined, action: options.some(o => o.product_id === p.id) || variants.filter(x => x.product_id === p.id && x.is_active).length > 1 ? "options" : "quick", variantId: v.id, stock: v.availability_status === "available" ? v.stock_quantity : 0, createdAt: p.created_at, featured: p.is_featured };
   });
   const categoryFacets = activeCategories.filter(c => !c.parent_id).map(c => ({ id: c.slug, label: c.name, count: visible.filter(p => descendants(c.id).some(id => categoryMap.get(p.id)?.has(id)) && match(p, { ...filters, categories: [] }, "category").length).length, order: c.sort_order })).filter(c => c.count || filters.categories.includes(c.id)).sort((a,b) => a.order - b.order || a.label.localeCompare(b.label));
