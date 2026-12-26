@@ -4,7 +4,7 @@ import { STORE_QUANTITY_BREAKS } from "./quantity-break/pricing";
 
 type ProductRow = { id: string; slug: string; name: string; short_description: string | null; description?: string | null; card_attribute: string | null; currency: string; created_at?: string; published_at?: string | null; is_featured?: boolean };
 type VariantRow = { id: string; product_id: string; sku: string; price_minor: number; compare_at_price_minor: number | null; stock_quantity: number | null; availability_status: string; is_default: boolean; is_active: boolean };
-type MediaRow = { id: string; product_id: string; media_type: "image" | "video"; storage_bucket: string | null; storage_path: string | null; external_url: string | null; alt_text: string | null; width: number | null; height: number | null; sort_order: number };
+type MediaRow = { id: string; product_id: string; media_type: "image" | "video"; storage_bucket: string | null; storage_path: string | null; external_url: string | null; alt_text: string | null; width: number | null; height: number | null; sort_order: number; is_primary: boolean };
 type OptionRow = { id: string; product_id: string; name: string; key: string; display_type: string; sort_order: number };
 type ValueRow = { id: string; option_id: string; label: string; swatch_hex: string | null; sort_order: number };
 type VariantValueRow = { variant_id: string; option_id: string; value_id: string };
@@ -34,7 +34,7 @@ async function read<T>(table: string, query: Record<string, string>): Promise<T[
   return response.json() as Promise<T[]>;
 }
 function mediaFor(productId: string, media: MediaRow[]) {
-  const item = media.find(row => row.product_id === productId && row.media_type === "image" && row.width && row.height && ((row.storage_bucket === "product-media" && row.storage_path) || row.external_url));
+  const item = media.filter(row => row.product_id === productId && row.media_type === "image" && row.width && row.height && ((row.storage_bucket === "product-media" && row.storage_path) || row.external_url)).sort((a,b) => Number(b.is_primary) - Number(a.is_primary) || a.sort_order - b.sort_order)[0];
   if (!item) return undefined;
   const src = catalogMediaUrl(item);
   return { src, alt: item.alt_text || "Product image", width: item.width!, height: item.height! };
@@ -45,7 +45,7 @@ export async function getPublishedProduct(slug: string): Promise<{ hero: Product
   if (!product) return null;
   const [variants, media, options] = await Promise.all([
     read<VariantRow>("product_variants", { product_id: `eq.${product.id}`, select: "id,product_id,sku,price_minor,compare_at_price_minor,stock_quantity,availability_status,is_default,is_active", order: "sort_order.asc" }),
-    read<MediaRow>("product_media", { product_id: `eq.${product.id}`, select: "id,product_id,media_type,storage_bucket,storage_path,external_url,alt_text,width,height,sort_order", order: "sort_order.asc" }),
+    read<MediaRow>("product_media", { product_id: `eq.${product.id}`, select: "id,product_id,media_type,storage_bucket,storage_path,external_url,alt_text,width,height,sort_order,is_primary", order: "sort_order.asc" }),
     read<OptionRow>("product_options", { product_id: `eq.${product.id}`, select: "id,product_id,name,key,display_type,sort_order", order: "sort_order.asc" }),
   ]);
   const optionIds = options.map(o => o.id);
@@ -61,7 +61,7 @@ export async function getPublishedProduct(slug: string): Promise<{ hero: Product
     breadcrumbs: [{ label: product.name }],
     options: options.map(option => ({ id: option.id, label: option.name, values: values.filter(value => value.option_id === option.id).map(value => ({ id: value.id, label: value.label, swatch: value.swatch_hex ?? undefined })) })),
     variants: variants.filter(v => v.is_active).map(v => ({ id: v.id, sku: v.sku, choices: Object.fromEntries(mappings.filter(map => map.variant_id === v.id).map(map => [map.option_id,map.value_id])), priceMinor: v.price_minor, compareAtMinor: v.compare_at_price_minor ?? undefined, stock: v.availability_status === "available" ? v.stock_quantity : 0, mediaIds: [] })),
-    media: media.filter(m => m.width && m.height && ((m.storage_bucket === "product-media" && m.storage_path) || m.external_url)).sort((a,b) => Number(b.media_type === "video") - Number(a.media_type === "video") || a.sort_order - b.sort_order).map(m => ({
+    media: media.filter(m => m.width && m.height && ((m.storage_bucket === "product-media" && m.storage_path) || m.external_url)).sort((a,b) => Number(a.media_type === "video") - Number(b.media_type === "video") || Number(b.is_primary) - Number(a.is_primary) || a.sort_order - b.sort_order).map(m => ({
       id: m.id, src: catalogMediaUrl(m),
       alt: m.alt_text || product.name, width: m.width!, height: m.height!, mediaType: m.media_type,
       poster: m.media_type === "video" ? videoPoster : undefined,
@@ -83,7 +83,7 @@ export async function getRecommendedProducts(sourceId: string, currency: string,
   const [products, variants, media, options] = await Promise.all([
     read<ProductRow>("products", { id: inFilter, currency: `eq.${currency}`, recommendation_enabled: "eq.true", select: "id,slug,name,short_description,card_attribute,currency" }),
     read<VariantRow>("product_variants", { product_id: inFilter, select: "id,product_id,sku,price_minor,compare_at_price_minor,stock_quantity,availability_status,is_default,is_active" }),
-    read<MediaRow>("product_media", { product_id: inFilter, select: "id,product_id,media_type,storage_bucket,storage_path,external_url,alt_text,width,height,sort_order", order: "sort_order.asc" }),
+    read<MediaRow>("product_media", { product_id: inFilter, select: "id,product_id,media_type,storage_bucket,storage_path,external_url,alt_text,width,height,sort_order,is_primary", order: "sort_order.asc" }),
     read<{ product_id: string }>("product_options", { product_id: inFilter, select: "product_id" }),
   ]);
   const order = new Map(candidateIds.map((id, index) => [id, index]));
@@ -104,7 +104,7 @@ export async function getCatalogProducts(limit = 30): Promise<CardData[]> {
   const filter = `in.(${ids.join(",")})`;
   const [variants, media, options] = await Promise.all([
     read<VariantRow>("product_variants", { product_id: filter, select: "id,product_id,sku,price_minor,compare_at_price_minor,stock_quantity,availability_status,is_default,is_active" }),
-    read<MediaRow>("product_media", { product_id: filter, select: "id,product_id,media_type,storage_bucket,storage_path,external_url,alt_text,width,height,sort_order", order: "sort_order.asc" }),
+    read<MediaRow>("product_media", { product_id: filter, select: "id,product_id,media_type,storage_bucket,storage_path,external_url,alt_text,width,height,sort_order,is_primary", order: "sort_order.asc" }),
     read<{ product_id: string }>("product_options", { product_id: filter, select: "product_id" }),
   ]);
   return products.flatMap(product => {
