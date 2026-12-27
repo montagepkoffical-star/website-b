@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import {
   BarChart3,
   Bell,
@@ -22,7 +22,7 @@ import {
   Users,
   X,
 } from "lucide-react";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import type { AdminProfile } from "@/lib/admin/auth";
 import { formatAdminMoney } from "@/lib/admin/metrics";
 import type { AdminSearchResults, AttentionCounts } from "@/lib/admin/queries";
@@ -48,6 +48,18 @@ function routeBreadcrumb(pathname: string): string {
   return "Overview";
 }
 
+function AdminRouteWatcher({ onSettled }: { onSettled: () => void }) {
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const searchKey = searchParams?.toString() ?? "";
+
+  useEffect(() => {
+    onSettled();
+  }, [pathname, searchKey, onSettled]);
+
+  return null;
+}
+
 export default function AdminShell({
   admin,
   attention,
@@ -69,6 +81,45 @@ export default function AdminShell({
   const [searchQuery, setSearchQuery] = useState("");
   const [searchResults, setSearchResults] = useState<AdminSearchResults | null>(null);
   const [searchState, setSearchState] = useState<"idle" | "loading" | "ready" | "error">("idle");
+  const [navigatingTo, setNavigatingTo] = useState<string | null>(null);
+
+  const clearNavigating = useCallback(() => {
+    setNavigatingTo(null);
+  }, []);
+
+  // Safety timeout if a navigation is interrupted
+  useEffect(() => {
+    if (!navigatingTo) return;
+    const timer = window.setTimeout(() => setNavigatingTo(null), 12000);
+    return () => window.clearTimeout(timer);
+  }, [navigatingTo]);
+
+  function handleAdminLinkCapture(event: React.MouseEvent<HTMLDivElement>) {
+    if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
+      return;
+    }
+    const target = event.target as HTMLElement | null;
+    const anchor = target?.closest("a[href]") as HTMLAnchorElement | null;
+    if (!anchor) return;
+    if (anchor.target && anchor.target !== "_self") return;
+    if (anchor.hasAttribute("download")) return;
+
+    let dest: URL;
+    try {
+      dest = new URL(anchor.href, window.location.href);
+    } catch {
+      return;
+    }
+    if (dest.origin !== window.location.origin || !dest.pathname.startsWith("/admin")) return;
+    if (
+      dest.pathname === window.location.pathname &&
+      dest.search === window.location.search
+    ) {
+      return;
+    }
+
+    setNavigatingTo(`${dest.pathname}${dest.search}`);
+  }
 
   const menuTriggerRef = useRef<HTMLButtonElement>(null);
   const drawerCloseRef = useRef<HTMLButtonElement>(null);
@@ -187,16 +238,26 @@ export default function AdminShell({
             const Icon = item.icon;
             const active = item.exact ? pathname === item.href : pathname.startsWith(item.href);
             const badgeCount = item.badgeKey ? attention[item.badgeKey] : 0;
+            const navPath = navigatingTo ? navigatingTo.split("?")[0] : "";
+            const isItemLoading = Boolean(
+              navigatingTo &&
+                (item.exact ? navPath === item.href : navPath.startsWith(item.href)),
+            );
             return (
               <Link
                 key={item.href}
                 href={item.href}
                 className="admin-nav-item"
                 aria-current={active ? "page" : undefined}
+                data-loading={isItemLoading ? "true" : undefined}
                 title={item.label}
                 onClick={isOverlay ? () => setDrawerOpen(false) : undefined}
               >
-                <Icon aria-hidden="true" />
+                {isItemLoading ? (
+                  <LoaderCircle className="admin-spin" aria-hidden="true" />
+                ) : (
+                  <Icon aria-hidden="true" />
+                )}
                 <span className="admin-nav-label">{item.label}</span>
                 {badgeCount > 0 && (
                   <span
@@ -247,7 +308,18 @@ export default function AdminShell({
       searchResults.categories.length > 0);
 
   return (
-    <div className="admin-root">
+    <div className="admin-root" onClickCapture={handleAdminLinkCapture}>
+      <Suspense fallback={null}>
+        <AdminRouteWatcher onSettled={clearNavigating} />
+      </Suspense>
+      {navigatingTo && (
+        <div
+          className="admin-nav-progress"
+          role="progressbar"
+          aria-valuetext="Loading page"
+          aria-label="Loading page"
+        />
+      )}
       <div className="admin-shell">
         <aside className="admin-sidebar" aria-label="Primary sidebar">
           <Link href="/admin" className="admin-sidebar-brand" aria-label="MontagePK Admin Home">
@@ -329,6 +401,16 @@ export default function AdminShell({
                 <Link href="/admin">Dashboard</Link>
                 <ChevronRight size={14} aria-hidden="true" />
                 <strong>{currentTitle}</strong>
+                {navigatingTo && (
+                  <span
+                    className="admin-pill admin-pill-info"
+                    style={{ gap: 5, fontSize: 11, marginLeft: 4 }}
+                    role="status"
+                  >
+                    <LoaderCircle size={11} className="admin-spin" aria-hidden="true" />
+                    Loading…
+                  </span>
+                )}
               </nav>
             </div>
 

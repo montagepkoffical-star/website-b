@@ -313,6 +313,10 @@ a { color: inherit; }
 .compare-price, .price-help { color: var(--semantic-content-muted); }
 .discount { padding: var(--semantic-space-tight) var(--semantic-space-inline); border-radius: 9999px; background: var(--semantic-surface-accent); font-size: var(--semantic-font-small); font-weight: var(--semantic-weight-semibold); text-transform: uppercase; }
 .description { margin: 0; line-height: var(--semantic-line-body); max-width: 65ch; }
+.extra-details { margin: 0; display: grid; gap: 6px; padding: var(--semantic-space-label); border: 1px solid var(--semantic-border-default); border-radius: var(--semantic-radius-button); background: var(--semantic-surface-subtle); }
+.extra-detail-row { display: flex; justify-content: space-between; align-items: baseline; gap: var(--semantic-space-inline); font-size: var(--semantic-font-small); line-height: 1.4; }
+.extra-detail-row dt { color: var(--semantic-content-secondary); font-weight: var(--semantic-weight-medium); }
+.extra-detail-row dd { margin: 0; font-weight: var(--semantic-weight-semibold); text-align: right; }
 .highlights { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: var(--semantic-space-tight); }
 .highlight { display: flex; align-items: center; justify-content: center; gap: var(--semantic-space-tight); text-align: center; font-size: var(--semantic-font-small); font-weight: var(--semantic-weight-medium); }
 .feature-icon { display: grid; place-items: center; flex: none; width: var(--semantic-size-hit); height: var(--semantic-size-hit); border-radius: 50%; background: var(--semantic-surface-subtle); }

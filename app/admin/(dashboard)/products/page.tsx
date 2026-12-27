@@ -66,6 +66,9 @@ export default async function AdminProductsPage({
             Catalog inventory (low-stock threshold: {lowStockThreshold} units).
           </p>
         </div>
+        <Link href="/admin/products/new" className="admin-btn-primary">
+          + Add product
+        </Link>
       </div>
 
       <div className="admin-card" style={{ display: "flex", flexDirection: "column", gap: 16 }}>

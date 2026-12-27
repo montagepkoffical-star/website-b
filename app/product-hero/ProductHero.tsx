@@ -97,6 +97,16 @@ export default function ProductHero({ product }: { product: ProductHeroData }) {
         <div className="price-row">{variant ? <><strong className="price">{formatMoney(variant.priceMinor, product.currency)}</strong>{variant.compareAtMinor && variant.compareAtMinor > variant.priceMinor && <s className="compare-price">{formatMoney(variant.compareAtMinor, product.currency)}</s>}{discount && <span className="discount">Save {discount}%</span>}</> : minimum !== undefined ? <><strong className="price">{minimum === maximum ? formatMoney(minimum, product.currency) : `From ${formatMoney(minimum, product.currency)}`}</strong><span className="price-help">Select options for price and availability</span></> : <span>Price unavailable</span>}</div>
         {variant && <QuantityBreakSelector breaks={product.quantityBreaks} priceMinor={variant.priceMinor} currency={product.currency} quantity={quantity} stock={variant.stock} onQuantityChange={setQuantity} />}
         {product.description && <p className="description">{product.description}</p>}
+        {!!product.extraDetails?.length && (
+          <dl className="extra-details" aria-label="Product specifications">
+            {product.extraDetails.map((detail, idx) => (
+              <div key={`${detail.label}-${idx}`} className="extra-detail-row">
+                <dt>{detail.label}</dt>
+                <dd>{detail.value}</dd>
+              </div>
+            ))}
+          </dl>
+        )}
         {!!product.highlights?.length && <div className="highlights">{product.highlights.map(item => { const Icon = highlightIcons[item.icon]; return <div key={item.label} className="highlight"><span className="feature-icon"><Icon aria-hidden /></span><span>{item.label}</span></div>; })}</div>}
         <ProductOptions product={product} choices={choices} onChoice={choose} error={error} scope="main" />
         <section className="stock-purchase" aria-label="Purchase details">

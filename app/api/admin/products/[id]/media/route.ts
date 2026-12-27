@@ -1,17 +1,17 @@
 import { randomUUID } from "node:crypto";
-import { revalidatePath } from "next/cache";
 import { NextRequest, NextResponse } from "next/server";
 import { requireAdminForApi } from "@/lib/admin/auth";
 import { adminConfig, adminFetch } from "@/app/api/orders/supabase-admin";
+import { UUID_PATTERN, revalidateCatalogPaths } from "@/lib/admin/product-payload";
 
-const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const ALLOWED_TYPES: Record<string, { ext: string; mediaType: "image" | "video" }> = {
   "image/webp": { ext: "webp", mediaType: "image" },
   "image/png": { ext: "png", mediaType: "image" },
   "image/jpeg": { ext: "jpg", mediaType: "image" },
   "video/mp4": { ext: "mp4", mediaType: "video" },
+  "video/webm": { ext: "webm", mediaType: "video" },
 };
-const MAX_FILE_BYTES = 10 * 1024 * 1024;
+const MAX_DIRECT_BYTES = 10 * 1024 * 1024;
 
 function sanitizeFilename(raw: string, fallbackExt: string): string {
   const base = raw
@@ -26,6 +26,83 @@ function stableFileName(raw: string, fallbackExt: string): string {
   const clean = raw.replace(/[^a-zA-Z0-9._-]+/g, "-").replace(/^-+|-+$/g, "");
   if (clean && clean.endsWith(`.${fallbackExt}`)) return clean.slice(0, 120);
   return sanitizeFilename(raw, fallbackExt);
+}
+
+type MediaRecordInput = {
+  storagePath: string;
+  mimeType: string;
+  mediaType: "image" | "video";
+  sortOrder: number;
+  isPrimary: boolean;
+  replaceExistingImages: boolean;
+  altText: string;
+  width: number;
+  height: number;
+  durationSeconds: number | null;
+};
+
+async function insertProductMediaRecord(
+  product: { id: string; slug: string; name: string },
+  record: MediaRecordInput,
+) {
+  if (record.replaceExistingImages && record.mediaType === "image") {
+    await adminFetch(
+      `product_media?product_id=eq.${encodeURIComponent(product.id)}&media_type=eq.image`,
+      { method: "DELETE" },
+    );
+    await adminFetch(
+      `product_media?product_id=eq.${encodeURIComponent(product.id)}&media_type=eq.video`,
+      {
+        method: "PATCH",
+        body: JSON.stringify({ sort_order: 100, is_primary: false }),
+      },
+    );
+  }
+
+  // Only images may act as storefront card thumbnail (is_primary = true)
+  const effectivePrimary = record.mediaType === "image" && record.isPrimary;
+  if (effectivePrimary) {
+    await adminFetch(
+      `product_media?product_id=eq.${encodeURIComponent(product.id)}&is_primary=eq.true`,
+      {
+        method: "PATCH",
+        body: JSON.stringify({ is_primary: false }),
+      },
+    );
+  }
+
+  const insertResponse = await adminFetch("product_media", {
+    method: "POST",
+    headers: { Prefer: "return=representation" },
+    body: JSON.stringify({
+      id: randomUUID(),
+      product_id: product.id,
+      variant_id: null,
+      media_type: record.mediaType,
+      storage_bucket: "product-media",
+      storage_path: record.storagePath,
+      alt_text: record.altText.slice(0, 240),
+      width: record.width,
+      height: record.height,
+      duration_seconds: record.mediaType === "video" ? record.durationSeconds : null,
+      sort_order: record.sortOrder,
+      is_primary: effectivePrimary,
+      is_published: true,
+      mime_type: record.mimeType,
+    }),
+  });
+
+  if (!insertResponse.ok) {
+    const dbErr = await insertResponse.text().catch(() => "");
+    return NextResponse.json(
+      { message: `Database media insert failed: ${dbErr.slice(0, 140)}` },
+      { status: 503 },
+    );
+  }
+
+  const inserted = ((await insertResponse.json()) as Record<string, unknown>[])[0];
+  revalidateCatalogPaths([product.slug], product.id);
+  return NextResponse.json({ media: inserted }, { status: 201 });
 }
 
 export async function POST(
@@ -54,6 +131,42 @@ export async function POST(
     return NextResponse.json({ message: "Product not found." }, { status: 404 });
   }
 
+  const contentType = request.headers.get("content-type") || "";
+  if (contentType.includes("application/json")) {
+    const jsonBody = (await request.json().catch(() => null)) as Record<string, unknown> | null;
+    if (!jsonBody) {
+      return NextResponse.json({ message: "Invalid JSON payload." }, { status: 400 });
+    }
+    const storagePath = String(jsonBody.storagePath ?? "").trim();
+    const mimeType = String(jsonBody.mimeType ?? "").trim();
+    const typeInfo = ALLOWED_TYPES[mimeType];
+    if (!storagePath || storagePath.startsWith("/") || storagePath.includes("..") || !typeInfo) {
+      return NextResponse.json({ message: "Invalid storage path or media type." }, { status: 400 });
+    }
+    const sortOrderRaw = Number(jsonBody.sortOrder ?? 0);
+    const sortOrder = Number.isInteger(sortOrderRaw) && sortOrderRaw >= 0 ? sortOrderRaw : 0;
+    const widthRaw = Number(jsonBody.width ?? 0);
+    const heightRaw = Number(jsonBody.height ?? 0);
+    const fallbackW = typeInfo.mediaType === "video" ? 1280 : 1080;
+    const fallbackH = typeInfo.mediaType === "video" ? 720 : 1080;
+    const durationRaw = Number(jsonBody.durationSeconds ?? 0);
+    const durationSeconds =
+      Number.isFinite(durationRaw) && durationRaw > 0 ? Number(durationRaw.toFixed(2)) : null;
+
+    return insertProductMediaRecord(product, {
+      storagePath,
+      mimeType,
+      mediaType: typeInfo.mediaType,
+      sortOrder,
+      isPrimary: jsonBody.isPrimary === true,
+      replaceExistingImages: jsonBody.replaceExistingImages === true,
+      altText: String(jsonBody.altText ?? "").trim() || product.name,
+      width: Number.isInteger(widthRaw) && widthRaw > 0 ? widthRaw : fallbackW,
+      height: Number.isInteger(heightRaw) && heightRaw > 0 ? heightRaw : fallbackH,
+      durationSeconds,
+    });
+  }
+
   const formData = await request.formData().catch(() => null);
   const file = formData?.get("file");
   if (!(file instanceof File)) {
@@ -62,10 +175,16 @@ export async function POST(
 
   const typeInfo = ALLOWED_TYPES[file.type];
   if (!typeInfo) {
-    return NextResponse.json({ message: "Unsupported file type. Use WebP, PNG, JPEG, or MP4." }, { status: 400 });
+    return NextResponse.json(
+      { message: "Unsupported file type. Use WebP, PNG, JPEG, MP4, or WebM." },
+      { status: 400 },
+    );
   }
-  if (file.size <= 0 || file.size > MAX_FILE_BYTES) {
-    return NextResponse.json({ message: "File must be between 1 byte and 10 MB." }, { status: 400 });
+  if (file.size <= 0 || file.size > MAX_DIRECT_BYTES) {
+    return NextResponse.json(
+      { message: "Direct upload file must be between 1 byte and 10 MB." },
+      { status: 400 },
+    );
   }
 
   const replaceExistingImages = formData?.get("replaceExistingImages") === "true";
@@ -73,12 +192,16 @@ export async function POST(
   const sortOrderRaw = Number(formData?.get("sortOrder") ?? 0);
   const sortOrder = Number.isInteger(sortOrderRaw) && sortOrderRaw >= 0 ? sortOrderRaw : 0;
   const isPrimary = formData?.get("isPrimary") === "true";
-  const altTextRaw = String(formData?.get("altText") ?? "").trim();
-  const altText = altTextRaw || product.name;
+  const altText = String(formData?.get("altText") ?? "").trim() || product.name;
   const widthRaw = Number(formData?.get("width") ?? 0);
   const heightRaw = Number(formData?.get("height") ?? 0);
-  const width = Number.isInteger(widthRaw) && widthRaw > 0 ? widthRaw : null;
-  const height = Number.isInteger(heightRaw) && heightRaw > 0 ? heightRaw : null;
+  const fallbackW = typeInfo.mediaType === "video" ? 1280 : 1080;
+  const fallbackH = typeInfo.mediaType === "video" ? 720 : 1080;
+  const width = Number.isInteger(widthRaw) && widthRaw > 0 ? widthRaw : fallbackW;
+  const height = Number.isInteger(heightRaw) && heightRaw > 0 ? heightRaw : fallbackH;
+  const durationRaw = Number(formData?.get("durationSeconds") ?? 0);
+  const durationSeconds =
+    Number.isFinite(durationRaw) && durationRaw > 0 ? Number(durationRaw.toFixed(2)) : null;
 
   const fileName = preserveName
     ? stableFileName(file.name, typeInfo.ext)
@@ -108,66 +231,101 @@ export async function POST(
     );
   }
 
-  if (replaceExistingImages && typeInfo.mediaType === "image") {
-    await adminFetch(
-      `product_media?product_id=eq.${encodeURIComponent(product.id)}&media_type=eq.image`,
-      { method: "DELETE" },
-    );
-    await adminFetch(
-      `product_media?product_id=eq.${encodeURIComponent(product.id)}&media_type=eq.video`,
-      {
-        method: "PATCH",
-        body: JSON.stringify({ sort_order: 100, is_primary: false }),
-      },
-    );
-  }
-
-  if (isPrimary) {
-    await adminFetch(
-      `product_media?product_id=eq.${encodeURIComponent(product.id)}&is_primary=eq.true`,
-      {
-        method: "PATCH",
-        body: JSON.stringify({ is_primary: false }),
-      },
-    );
-  }
-
-  const insertResponse = await adminFetch("product_media", {
-    method: "POST",
-    headers: { Prefer: "return=representation" },
-    body: JSON.stringify({
-      id: randomUUID(),
-      product_id: product.id,
-      variant_id: null,
-      media_type: typeInfo.mediaType,
-      storage_bucket: "product-media",
-      storage_path: storagePath,
-      alt_text: altText.slice(0, 240),
-      width,
-      height,
-      sort_order: sortOrder,
-      is_primary: isPrimary,
-      is_published: true,
-      mime_type: file.type,
-    }),
+  return insertProductMediaRecord(product, {
+    storagePath,
+    mimeType: file.type,
+    mediaType: typeInfo.mediaType,
+    sortOrder,
+    isPrimary,
+    replaceExistingImages,
+    altText,
+    width,
+    height,
+    durationSeconds,
   });
+}
 
-  if (!insertResponse.ok) {
-    const dbErr = await insertResponse.text().catch(() => "");
-    return NextResponse.json(
-      { message: `Database media insert failed: ${dbErr.slice(0, 140)}` },
-      { status: 503 },
-    );
+export async function PATCH(
+  request: NextRequest,
+  context: { params: Promise<{ id: string }> },
+) {
+  const auth = await requireAdminForApi();
+  if (!auth.ok) return auth.response;
+
+  const { id } = await context.params;
+  if (!UUID_PATTERN.test(id)) {
+    return NextResponse.json({ message: "Invalid product ID." }, { status: 400 });
   }
 
-  const inserted = ((await insertResponse.json()) as Record<string, unknown>[])[0];
+  const body = (await request.json().catch(() => null)) as {
+    orderedMediaIds?: unknown;
+    primaryImageId?: unknown;
+  } | null;
+  if (!body) {
+    return NextResponse.json({ message: "Invalid JSON payload." }, { status: 400 });
+  }
 
-  revalidatePath("/");
-  revalidatePath("/products");
-  revalidatePath(`/products/${product.slug}`);
-  revalidatePath(`/admin/products/${product.id}`);
+  const orderedMediaIds = Array.isArray(body.orderedMediaIds)
+    ? body.orderedMediaIds.map((v) => String(v).trim()).filter((v) => UUID_PATTERN.test(v))
+    : [];
+  const primaryImageIdRaw =
+    typeof body.primaryImageId === "string" && UUID_PATTERN.test(body.primaryImageId.trim())
+      ? body.primaryImageId.trim()
+      : null;
 
-  return NextResponse.json({ media: inserted }, { status: 201 });
+  const [productRes, mediaRes] = await Promise.all([
+    adminFetch(`products?id=eq.${encodeURIComponent(id)}&select=id,slug&limit=1`),
+    adminFetch(`product_media?product_id=eq.${encodeURIComponent(id)}&select=id,media_type,is_primary,sort_order&order=sort_order.asc`),
+  ]);
+
+  if (!productRes.ok || !mediaRes.ok) {
+    return NextResponse.json({ message: "Could not load product media." }, { status: 503 });
+  }
+  const product = ((await productRes.json()) as { id: string; slug: string }[])[0];
+  if (!product) {
+    return NextResponse.json({ message: "Product not found." }, { status: 404 });
+  }
+  const existingMedia = (await mediaRes.json()) as {
+    id: string;
+    media_type: "image" | "video";
+    is_primary: boolean;
+    sort_order: number;
+  }[];
+
+  const byId = new Map(existingMedia.map((m) => [m.id, m]));
+  const finalOrder = [
+    ...orderedMediaIds.filter((mid) => byId.has(mid)),
+    ...existingMedia.map((m) => m.id).filter((mid) => !orderedMediaIds.includes(mid)),
+  ];
+
+  // Validate chosen primary thumbnail is an image; otherwise fall back to existing or first image in order
+  let chosenPrimaryId: string | null = null;
+  if (primaryImageIdRaw && byId.get(primaryImageIdRaw)?.media_type === "image") {
+    chosenPrimaryId = primaryImageIdRaw;
+  } else {
+    const firstOrderedImage = finalOrder.find((mid) => byId.get(mid)?.media_type === "image");
+    const currentPrimary = existingMedia.find((m) => m.is_primary && m.media_type === "image");
+    chosenPrimaryId = currentPrimary?.id ?? firstOrderedImage ?? null;
+  }
+
+  // Persist order & is_primary cleanly
+  await Promise.all(
+    finalOrder.map((mediaId, index) =>
+      adminFetch(
+        `product_media?id=eq.${encodeURIComponent(mediaId)}&product_id=eq.${encodeURIComponent(id)}`,
+        {
+          method: "PATCH",
+          body: JSON.stringify({
+            sort_order: index,
+            is_primary: chosenPrimaryId === mediaId,
+          }),
+        },
+      ),
+    ),
+  );
+
+  revalidateCatalogPaths([product.slug], id);
+  return NextResponse.json({ ok: true, primaryImageId: chosenPrimaryId });
 }
 
 export async function DELETE(
@@ -194,9 +352,7 @@ export async function DELETE(
     return NextResponse.json({ message: "Could not delete media row." }, { status: 503 });
   }
 
-  revalidatePath("/products");
-  if (product?.slug) revalidatePath(`/products/${product.slug}`);
-  revalidatePath(`/admin/products/${id}`);
+  revalidateCatalogPaths(product?.slug ? [product.slug] : [], id);
 
   return NextResponse.json({ ok: true });
 }
