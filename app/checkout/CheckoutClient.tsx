@@ -8,6 +8,7 @@ import "./checkout.css";
 type Line = { variantId: string; quantity: number; name: string; slug: string; variant: string; currency: string; priceMinor: number; stock: number; available: boolean };
 type Quote = { lines: Line[]; subtotalMinor: number; discountMinor: number; totalMinor: number; currency: string | null };
 type Confirmation = { orderId: string; orderNumber: number; totalMinor: number; currency: string; whatsappUrl: string | null };
+function savedClick() { try { return JSON.parse(sessionStorage.getItem("meta-click-v1") || "null"); } catch { return null; } }
 function useCartRaw() { return useSyncExternalStore(callback => { window.addEventListener("storage", callback); window.addEventListener("cart-change", callback); return () => { window.removeEventListener("storage", callback); window.removeEventListener("cart-change", callback); }; }, () => localStorage.getItem("local-cart-v1") || "{}", () => "{}"); }
 function readLines(raw: string) { try { const cart = JSON.parse(raw) as Record<string, number>; return Object.entries(cart).filter(([id, quantity]) => /^[0-9a-f-]{36}$/i.test(id) && Number.isInteger(quantity) && quantity > 0).map(([variantId, quantity]) => ({ variantId, quantity })); } catch { return []; } }
 export default function CheckoutClient() {
@@ -18,6 +19,14 @@ export default function CheckoutClient() {
   const [processing, setProcessing] = useState<"online" | "whatsapp" | null>(null);
   const [confirmation, setConfirmation] = useState<Confirmation | null>(null);
   const requestKey = useRef<string | null>(null);
+  const checkoutTracked = useRef(false);
+  useEffect(() => {
+    if (!checkoutTracked.current && quote?.currency && quote.lines.length && !loading) {
+      checkoutTracked.current = true;
+      window.fbq?.("track", "InitiateCheckout", { currency: quote.currency, value: quote.totalMinor / 100,
+        num_items: quote.lines.reduce((sum, line) => sum + line.quantity, 0) });
+    }
+  }, [quote, loading]);
   const refresh = useCallback(async () => {
     setLoading(true); setError("");
     try { const response = await fetch("/api/checkout/quote", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ lines: readLines(raw) }), cache: "no-store" }); const data = await response.json(); if (!response.ok) throw new Error(data.message || "Could not load cart"); setQuote(data); }
@@ -33,7 +42,7 @@ export default function CheckoutClient() {
     if (!form.reportValidity()) return;
     const fields = Object.fromEntries(new FormData(form).entries());
     setProcessing(channel); setError("");
-    try { requestKey.current ??= crypto.randomUUID(); const response = await fetch("/api/checkout/orders", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ channel, lines: readLines(raw), quoteTotalMinor: quote.totalMinor, fields, idempotencyKey: requestKey.current }) }); const data = await response.json(); if (!response.ok) throw new Error(data.message || "Order could not be saved"); const saved = data as Confirmation; window.fbq?.("track", "Lead", { currency: saved.currency, value: saved.totalMinor / 100 }, { eventID: `order-${saved.orderId}` }); setConfirmation(saved); localStorage.removeItem("local-cart-v1"); window.dispatchEvent(new Event("cart-change")); }
+    try { requestKey.current ??= crypto.randomUUID(); const response = await fetch("/api/checkout/orders", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ channel, lines: readLines(raw), quoteTotalMinor: quote.totalMinor, fields, idempotencyKey: requestKey.current, click: savedClick() }) }); const data = await response.json(); if (!response.ok) throw new Error(data.message || "Order could not be saved"); const saved = data as Confirmation; window.fbq?.("trackCustom", "OrderSubmitted", { order_id: String(saved.orderNumber) }, { eventID: `submitted-${saved.orderId}` }); setConfirmation(saved); localStorage.removeItem("local-cart-v1"); window.dispatchEvent(new Event("cart-change")); }
     catch (cause) { setError(cause instanceof Error ? cause.message : "Order could not be saved. Please retry."); setProcessing(null); }
   }
   const money = (minor: number) => quote?.currency ? formatMoney(minor, quote.currency) : "—";

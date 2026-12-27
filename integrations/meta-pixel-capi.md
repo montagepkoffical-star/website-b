@@ -1,29 +1,66 @@
-# Meta Pixel, Supabase, and Google Sheets order tracking
+# MontagePK order tracking
 
-Pixel / dataset ID: `879231076673243`. Production origin: `https://montagepk.com`.
+## Event meanings
 
-## Event rules
+- `OrderSubmitted` is a custom event for a saved pending order. The browser and
+  server share `event_id = submitted-<order UUID>` for deduplication. It is not a
+  Purchase or a Lead optimization signal.
+- `Purchase` is a server event created once when an order moves to `confirmed`.
+  The event ID is `purchase-<order UUID>`. Confirmed must mean an accepted sale;
+  if staff use it merely to acknowledge a request, move the Purchase trigger to
+  a later verified payment or fulfillment milestone.
+- The Pixel sends `PageView`, product `ViewContent`, `Search`, `AddToCart`, and
+  `InitiateCheckout` from the browser. Review the live GTM container and Meta
+  Events Manager for other automatic events before enabling another source.
 
-- The Pixel sends `PageView` on site navigation.
-- A saved order sends browser and server `Lead` events with the same `event_id` (`order-<UUID>`). This happens only after Supabase accepts `place_order`.
-- The first transition to `orders.status = confirmed` sets `confirmed_at`. That transition queues a protected request to `/api/orders/purchase-dispatch`, which claims the order row, sends Meta `Purchase` with `event_id = purchase-<UUID>`, and records `meta_purchase_sent_at`. The claim prevents simultaneous workers from sending the same order. A daily Vercel Cron retries confirmed orders without a sent timestamp. If the Meta request succeeds but the timestamp update fails, a later retry may send the same event ID again; verify Meta deduplication in Test Events.
-- The database is the authority for status. Changing a Sheet Status cell calls `/api/orders/status`; that endpoint updates Supabase. A Supabase INSERT/UPDATE webhook updates the Sheet. Script-driven Sheet changes do not invoke the installable edit trigger, so these updates do not loop.
-- Opening WhatsApp or viewing a thank-you screen never sends Purchase.
+## Transaction and delivery
 
-## Production configuration
+The checkout route calls `place_order_with_tracking` with the server-side
+Supabase secret key. That database RPC invokes the existing price-checked order
+function, stores the attribution snapshot, and creates a pending
+`OrderSubmitted` row in one transaction. The order ID and WhatsApp link are
+returned only after the transaction commits. No Meta or Sheet request is on
+the critical path.
 
-1. `SITE_URL=https://montagepk.com` and `META_CAPI_ACCESS_TOKEN` are stored as Vercel production environment variables. The access token must never be added to browser code or Git.
-2. Add the project's **Supabase secret API key** as `SUPABASE_SECRET_KEY` in Vercel production. Obtain it from the project API Keys settings. It is needed only by protected server routes for order metadata, Sheet status changes, and Purchase delivery. Never use a `NEXT_PUBLIC_` prefix.
-3. Vercel production has generated `SHEET_STATUS_SECRET`, `ORDER_WEBHOOK_SECRET`, and `CRON_SECRET`. Matching values were saved in the ignored `.env.local` file for setup. Supabase Vault has the Purchase webhook secret. Keep these private.
-4. Deploy the application code and database migrations. The Purchase database trigger and tracking columns were applied to the connected Supabase project on 26 December 2026.
-5. Complete the Apps Script deployment and Supabase-to-Sheet webhook as described in `google-sheets-orders.md`. Add `STATUS_SYNC_URL=https://montagepk.com/api/orders/status` and matching `STATUS_SYNC_SECRET` to Apps Script properties. Run `installStatusEditTrigger` once in Apps Script.
-6. Restrict spreadsheet sharing to the owner and named staff. The linked spreadsheet currently has an **anyone with link: writer** permission; this must be removed before customer orders are synced.
-7. Use Meta Events Manager Test Events with a temporary `META_TEST_EVENT_CODE`. Place an order, then confirm it in Supabase. Verify one browser/server Lead pair and one server Purchase. Confirm the Sheet status updates. Repeat with a second test order confirmed from the Sheet. Remove the test code afterward.
-8. Check local privacy notice and consent handling before enabling customer-data sharing in each market.
+The `order_tracking_events` outbox stores event ID, occurrence time, status,
+attempt count, next attempt, and delivery result. Confirmation creates a
+`Purchase` row in the same status transaction. A Vercel Function claims events
+with `FOR UPDATE SKIP LOCKED`, sends CAPI, and records success or retry. The
+checkout and status routes start a best-effort send after their responses.
+Vercel Schedules invokes the same Function every ten minutes for retries.
+The connected Vercel team is on Hobby: a one-minute schedule would exceed its
+5,000 monthly schedule runs, while ten minutes is at most 4,464 in a 31-day
+month. If the plan changes, the schedule can be changed to `* * * * *`.
 
-## Operational checks
+## Deploy in this order
 
-- `orders.status` is the definitive state; `meta_purchase_sent_at` shows Meta accepted the Purchase request. Google Sheets can be repaired from Supabase if a webhook delivery fails.
-- A Sheet edit that cannot update Supabase is reverted and annotated in the Status cell.
-- The protected Purchase endpoint is notified by a Supabase `orders` status trigger; daily Cron picks up missed or failed deliveries. Review Vercel logs and Supabase `pg_net` delivery logs if a confirmed order remains unsent.
-- Keep the spreadsheet `Order ID` column intact. It is the cross-system identity key.
+1. Apply migration `20261226150000_tracking_outbox.sql` to the connected
+   Supabase project. Existing order migrations must already be present.
+2. Confirm Vercel Production has `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`,
+   `SUPABASE_SECRET_KEY`, `META_CAPI_ACCESS_TOKEN`, `SITE_URL`, and `CRON_SECRET`.
+   Do not expose the secret key or CAPI token to the browser.
+3. Deploy the site code and verify the Vercel Schedule is active. Remove any
+   Supabase Database webhook targeting the old `/api/orders/purchase-dispatch`
+   route. The old endpoint is inert after this code deploy.
+4. Keep the Supabase-to-Google-Sheets webhook for operational sync. It is not
+   used to trigger Meta events. Check that both INSERT and UPDATE status sync
+   behavior match the Apps Script currently deployed.
+5. Use a temporary `META_TEST_EVENT_CODE` for a test order. Verify one
+   `OrderSubmitted` pair with the same event ID, then confirm the test order and
+   verify one server `Purchase`. Inspect `order_tracking_events` for `sent_at`
+   and `last_error`; remove the test code afterward.
+
+The order stores email and phone for operations. Its `meta_context` holds only
+the attribution fields used for later matching: `_fbp`, `_fbc`, a captured
+Facebook click ID, IP, user agent, and source URL. It does not store the full
+cookie header. CAPI hashes email, phone, and first name before transmission.
+Implement a privacy notice, consent controls, access limits, and a retention
+policy for advertising data before using these signals in markets that require
+them. The current code does not provide those controls.
+
+## Monitoring
+
+Inspect counts of `pending`, `processing`, `sent`, and `failed` events daily.
+Investigate `failed` rows and orders without expected events. A CAPI request
+may be accepted just before a Function stops; a retry uses the same event ID,
+so delivery is at least once rather than a guarantee of exactly once.

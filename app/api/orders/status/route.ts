@@ -1,6 +1,7 @@
 import { timingSafeEqual } from "node:crypto";
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
 import { adminFetch, type OrderRow } from "../supabase-admin";
+import { processTrackingEvents } from "../event-dispatch/worker";
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const statuses = new Set(["pending", "confirmed", "cancelled", "fulfilled"]);
@@ -40,6 +41,7 @@ export async function POST(request: Request) {
     if (!response.ok) throw new Error("Order update failed");
     const changed = (await response.json() as Pick<OrderRow, "status" | "status_updated_at">[])[0];
     if (!changed) return NextResponse.json({ message: "Order changed in Supabase" }, { status: 409 });
+    if (changed.status === "confirmed") after(() => processTrackingEvents().catch(() => undefined));
     return NextResponse.json({ status: changed.status, statusUpdatedAt: changed.status_updated_at });
   } catch (error) {
     console.error("Order status sync failed", error instanceof Error ? error.message : "unknown error");

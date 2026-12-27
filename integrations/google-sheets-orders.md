@@ -12,7 +12,7 @@ The spreadsheet ID is in `google-sheets-orders.gs`. Supabase is the source of tr
    - `STATUS_SYNC_SECRET`: the `SHEET_STATUS_SECRET` value from the site's ignored `.env.local`.
 4. Run `installStatusEditTrigger` once in the Apps Script editor and approve its permissions. This is an **installable** trigger because it uses `UrlFetchApp` to call the website.
 5. Choose **Deploy → New deployment → Web app**, **Execute as: Me** and **Who has access: Anyone**. Copy the `/exec` URL. The web app rejects requests without the secret; keep the URL with its token private.
-6. In Supabase **Database → Webhooks**, create `orders_to_google_sheet` for `public.orders` with **INSERT and UPDATE**, method POST. Set URL to `<Apps Script /exec URL>?token=<SHEET_WEBHOOK_SECRET>`.
-7. Place an order, confirm it from the Sheet, and verify `public.orders.status` becomes `confirmed`, the Sheet still shows `confirmed`, and `meta_purchase_sent_at` is populated. Then test a Supabase status change and verify the Sheet updates.
+6. Store the Apps Script `/exec` URL as `sheet_webhook_url` and the matching token as `sheet_webhook_secret` in Supabase Vault. The existing `sheet_order_webhook` migration installs the INSERT and status UPDATE triggers. Do not also create a Dashboard Database Webhook for the same Sheet, or it will receive duplicate deliveries.
+7. Place an order, confirm it from the Sheet, and verify `public.orders.status` becomes `confirmed`, the Sheet still shows `confirmed`, and `public.order_tracking_events` has a sent `Purchase` row. Then test a Supabase status change and verify the Sheet updates.
 
 The script creates an `Orders` tab with headers on its first webhook delivery. It matches rows by `Order ID`, updates Status for existing rows, and appends missing rows. Programmatic Sheet writes do not fire the installable edit trigger. Other customer and price columns should be treated as read-only: editing them in the Sheet does not update Supabase.

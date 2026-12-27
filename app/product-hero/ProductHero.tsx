@@ -33,6 +33,10 @@ export default function ProductHero({ product }: { product: ProductHeroData }) {
   const tierQuote = variant ? quantityQuote(variant.priceMinor, quantity, product.quantityBreaks) : null;
   const selectedMedia = variant?.mediaIds.length ? product.media.filter(item => variant.mediaIds.includes(item.id)) : product.media;
   useEffect(() => {
+    window.fbq?.("track", "ViewContent", { content_ids: product.variants.map(item => item.id), content_type: "product", currency: product.currency,
+      ...(minimum !== undefined ? { value: minimum / 100 } : {}) });
+  }, [product.variants, product.currency, minimum]);
+  useEffect(() => {
     const section = document.querySelector(".recommendations");
     if (!section) return;
     const observer = new IntersectionObserver(([entry]) => setRecommendVisible(entry.isIntersecting));

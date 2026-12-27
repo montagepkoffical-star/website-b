@@ -1,6 +1,7 @@
 export type OrderRow = {
   id: string;
   order_number: number;
+  channel: "online" | "whatsapp";
   status: string;
   status_updated_at: string;
   confirmed_at: string | null;
@@ -9,7 +10,7 @@ export type OrderRow = {
   customer_email: string;
   customer_phone: string;
   customer_name: string;
-  meta_context: { userAgent?: string; ip?: string; fbp?: string; fbc?: string } | null;
+  meta_context: { userAgent?: string; ip?: string; fbp?: string; fbc?: string; fbclid?: string; sourceUrl?: string } | null;
   meta_purchase_claimed_at: string | null;
   meta_purchase_sent_at: string | null;
 };

@@ -1,8 +1,9 @@
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
 import { catalogConfigured } from "../../../catalog.server";
 import { formatMoney, whatsappUrl } from "../../../product-hero/utils";
-import { orderMetaContext, sendOrderLead } from "./meta-capi";
-import { adminConfig, adminFetch } from "../../orders/supabase-admin";
+import { orderMetaContext } from "./meta-capi";
+import { adminConfig } from "../../orders/supabase-admin";
+import { processTrackingEvents } from "../../orders/event-dispatch/worker";
 
 type OrderInput = {
   channel?: unknown;
@@ -10,6 +11,7 @@ type OrderInput = {
   fields?: unknown;
   idempotencyKey?: unknown;
   quoteTotalMinor?: unknown;
+  click?: { fbclid?: unknown; capturedAt?: unknown };
 };
 type SavedOrder = { orderId: string; orderNumber: number; totalMinor: number; currency: string };
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -43,15 +45,18 @@ export async function POST(request: Request) {
       return NextResponse.json({ message: "WhatsApp ordering is temporarily unavailable." }, { status: 503 });
   }
 
-  const response = await fetch(`${base}/rest/v1/rpc/place_order`, {
+  const admin = adminConfig();
+  if (!admin) return NextResponse.json({ message: "Ordering is temporarily unavailable." }, { status: 503 });
+  const response = await fetch(`${base}/rest/v1/rpc/place_order_with_tracking`, {
     method: "POST",
-    headers: { apikey: key, "content-type": "application/json" },
+    headers: { apikey: admin.key, "content-type": "application/json" },
     body: JSON.stringify({
       p_channel: body.channel,
       p_lines: body.lines,
       p_customer: body.fields,
       p_idempotency_key: body.idempotencyKey,
       p_expected_total_minor: body.quoteTotalMinor,
+      p_meta_context: orderMetaContext(request, body.click),
     }),
     cache: "no-store",
   });
@@ -66,18 +71,7 @@ export async function POST(request: Request) {
   }
 
   const saved = await response.json() as SavedOrder;
-  if (adminConfig()) {
-    try {
-      const contextResponse = await adminFetch(`orders?id=eq.${encodeURIComponent(saved.orderId)}`, {
-        method: "PATCH",
-        body: JSON.stringify({ meta_context: orderMetaContext(request) }),
-      });
-      if (!contextResponse.ok) console.error("Could not save Meta order context", contextResponse.status);
-    } catch {
-      console.error("Could not save Meta order context");
-    }
-  }
-  await sendOrderLead(request, saved, body.fields as Record<string, unknown>);
+  after(() => processTrackingEvents().catch(() => undefined));
   const link = phone ? whatsappUrl(phone,
     `Hello MontagePK, I placed order #${saved.orderNumber} for ${formatMoney(saved.totalMinor, saved.currency)}. Please confirm it.`) : undefined;
   return NextResponse.json({ orderId: saved.orderId, orderNumber: saved.orderNumber, totalMinor: saved.totalMinor,

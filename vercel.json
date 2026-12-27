@@ -1,5 +1,9 @@
 {
-  "crons": [
-    { "path": "/api/orders/purchase-dispatch", "schedule": "0 2 * * *" }
-  ]
+  "schedules": {
+    "order-event-retry": {
+      "path": "/api/orders/event-dispatch",
+      "schedule": "*/10 * * * *",
+      "requestMethod": "GET"
+    }
+  }
 }

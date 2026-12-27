@@ -51,6 +51,8 @@ export async function addLocalCartQuantity(variantId: string, quantity: number, 
     if (!response.ok || !result.ok) return { kind: "error" as const, code: result.code, message: result.message || "Couldn't add item. Please try again." };
     const next = { ...readCart(), [variantId]: cartQuantity(variantId) + quantity };
     localStorage.setItem(key, JSON.stringify(next));
+    window.fbq?.("track", "AddToCart", { content_ids: [variantId], content_type: "product",
+      contents: [{ id: variantId, quantity }] });
     notify();
     return { kind: "success" as const, quantity: next[variantId] };
   } catch {

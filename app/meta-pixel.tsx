@@ -17,6 +17,10 @@ export function MetaPixel() {
   const initialPath = useRef(true);
 
   useEffect(() => {
+    const click = new URLSearchParams(window.location.search).get("fbclid");
+    if (click && /^[A-Za-z0-9_-]{1,180}$/.test(click)) {
+      sessionStorage.setItem("meta-click-v1", JSON.stringify({ fbclid: click, capturedAt: Date.now() }));
+    }
     if (initialPath.current) {
       initialPath.current = false;
       return;
