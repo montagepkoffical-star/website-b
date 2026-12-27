@@ -27,10 +27,10 @@ attempt count, next attempt, and delivery result. Confirmation creates a
 `Purchase` row in the same status transaction. A Vercel Function claims events
 with `FOR UPDATE SKIP LOCKED`, sends CAPI, and records success or retry. The
 checkout and status routes start a best-effort send after their responses.
-Vercel Schedules invokes the same Function every ten minutes for retries.
+Vercel Schedules invokes the same Function every twenty minutes for retries.
 The connected Vercel team is on Hobby: a one-minute schedule would exceed its
-5,000 monthly schedule runs, while ten minutes is at most 4,464 in a 31-day
-month. If the plan changes, the schedule can be changed to `* * * * *`.
+5,000 monthly schedule runs, and Hobby's 15-minute schedule jitter prevents a
+ten-minute cadence. If the plan changes, the schedule can be shortened.
 
 ## Deploy in this order
 
