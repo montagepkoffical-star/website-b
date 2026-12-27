@@ -2,7 +2,7 @@
   "schedules": {
     "order-event-retry": {
       "path": "/api/orders/event-dispatch",
-      "schedule": "*/20 * * * *",
+      "schedule": "*/10 * * * *",
       "requestMethod": "GET"
     }
   }

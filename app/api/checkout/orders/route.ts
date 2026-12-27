@@ -28,6 +28,15 @@ export async function POST(request: Request) {
     || !body.fields || typeof body.fields !== "object" || Array.isArray(body.fields)) {
     return NextResponse.json({ message: "Check the order details and try again." }, { status: 400 });
   }
+  const contact = body.fields as Record<string, unknown>;
+  const email = typeof contact.email === "string" ? contact.email.trim() : "";
+  const customerPhone = typeof contact.phone === "string" ? contact.phone : "";
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254) {
+    return NextResponse.json({ message: "Enter a valid email address." }, { status: 400 });
+  }
+  if (!/^\+923[0-9]{9}$/.test(customerPhone)) {
+    return NextResponse.json({ message: "Enter a Pakistani mobile number starting with +92, for example +923001234567." }, { status: 400 });
+  }
   if (!catalogConfigured()) {
     return NextResponse.json({ message: "Ordering is temporarily unavailable." }, { status: 503 });
   }
