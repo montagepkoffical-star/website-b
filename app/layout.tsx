@@ -9,6 +9,7 @@ import SiteHeader from "./header/SiteHeader";
 import SiteFooter from "./footer/SiteFooter";
 import CartDrawer from "./cart/CartDrawer";
 import { MetaPixel } from "./meta-pixel";
+import StorefrontShell from "./StorefrontShell";
 import { getNavigationData, type NavigationData } from "./catalog.server";
 
 export const instant = false;
@@ -37,6 +38,10 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       })(window,document,'script','dataLayer','GTM-W6JBCMFV');
     `}</Script>
     <noscript><iframe src="https://www.googletagmanager.com/ns.html?id=GTM-W6JBCMFV" height="0" width="0" style={{ display: "none", visibility: "hidden" }} title="Google Tag Manager" /></noscript>
-    <SiteHeader data={navigation} />{children}<SiteFooter navigation={navigation} /><CartDrawer /><Analytics /><MetaPixel />
+    <StorefrontShell
+      header={<SiteHeader data={navigation} />}
+      footer={<SiteFooter navigation={navigation} />}
+      extras={<><CartDrawer /><Analytics /><MetaPixel /></>}
+    >{children}</StorefrontShell>
   </body></html>;
 }
