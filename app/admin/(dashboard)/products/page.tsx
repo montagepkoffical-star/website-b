@@ -134,9 +134,19 @@ export default async function AdminProductsPage({
                 {rows.map((p) => (
                   <tr key={p.id}>
                     <td>
-                      <Link href={`/products/${p.slug}`} target="_blank" rel="noopener noreferrer" className="admin-order-link">
-                        {p.name}
-                      </Link>
+                      <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+                        <Link href={`/admin/products/${p.id}`} className="admin-order-link">
+                          {p.name}
+                        </Link>
+                        <Link
+                          href={`/products/${p.slug}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          style={{ fontSize: 12, color: "var(--admin-muted-fg)" }}
+                        >
+                          Storefront ↗
+                        </Link>
+                      </div>
                     </td>
                     <td style={{ color: "var(--admin-muted-fg)", fontSize: 13 }}>{p.skus || "—"}</td>
                     <td>
