@@ -34,8 +34,9 @@ export async function POST(request: Request) {
   if (!authorized(request)) return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
   const body = await request.json().catch(() => null) as { orderId?: unknown; status?: unknown; expectedStatus?: unknown } | null;
   const nextStatus = normalizeStatus(body?.status);
-  const expectedStatus = normalizeStatus(body?.expectedStatus);
-  if (!body || !uuid.test(String(body.orderId)) || !nextStatus || !expectedStatus) {
+  const rawExpected = body?.expectedStatus;
+  const expectedStatus = rawExpected != null && String(rawExpected).trim() !== "" ? normalizeStatus(rawExpected) : "";
+  if (!body || !uuid.test(String(body.orderId)) || !nextStatus || (rawExpected != null && String(rawExpected).trim() !== "" && !expectedStatus)) {
     return NextResponse.json({ message: "Invalid status change" }, { status: 400 });
   }
 
@@ -46,7 +47,7 @@ export async function POST(request: Request) {
     const current = (await currentResponse.json() as Pick<OrderRow, "id" | "status" | "status_updated_at">[])[0];
     if (!current) return NextResponse.json({ message: "Order not found" }, { status: 404 });
     if (current.status === nextStatus) return NextResponse.json({ status: current.status, statusUpdatedAt: current.status_updated_at });
-    if (current.status !== expectedStatus) {
+    if (expectedStatus && current.status !== expectedStatus) {
       return NextResponse.json({ message: "Order changed in Supabase", status: current.status, statusUpdatedAt: current.status_updated_at }, { status: 409 });
     }
     const response = await adminFetch(`orders?id=eq.${id}&status=eq.${encodeURIComponent(current.status)}&select=status,status_updated_at`, {

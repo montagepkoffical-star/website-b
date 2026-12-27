@@ -10,7 +10,19 @@ export type OrderRow = {
   customer_email: string;
   customer_phone: string;
   customer_name: string;
-  meta_context: { userAgent?: string; ip?: string; fbp?: string; fbc?: string; fbclid?: string; sourceUrl?: string } | null;
+  city: string;
+  province: string | null;
+  postal_code: string;
+  country: string;
+  meta_context: {
+    userAgent?: string;
+    ip?: string;
+    fbp?: string;
+    fbc?: string;
+    fbclid?: string;
+    externalId?: string;
+    sourceUrl?: string;
+  } | null;
   meta_purchase_claimed_at: string | null;
   meta_purchase_sent_at: string | null;
 };

@@ -11,7 +11,7 @@ type OrderInput = {
   fields?: unknown;
   idempotencyKey?: unknown;
   quoteTotalMinor?: unknown;
-  click?: { fbclid?: unknown; capturedAt?: unknown };
+  click?: { fbclid?: unknown; capturedAt?: unknown; fbc?: unknown; fbp?: unknown; externalId?: unknown };
 };
 type SavedOrder = { orderId: string; orderNumber: number; totalMinor: number; currency: string };
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

@@ -28,7 +28,7 @@ export default async function AdminOrderDetailPage({
     supabase
       .from("orders")
       .select(
-        "id, order_number, channel, status, customer_name, customer_email, customer_phone, address_line1, address_line2, city, postal_code, country, currency, subtotal_minor, discount_minor, total_minor, created_at, confirmed_at, status_updated_at",
+        "id, order_number, channel, status, customer_name, customer_email, customer_phone, address_line1, address_line2, city, province, postal_code, country, currency, subtotal_minor, discount_minor, total_minor, created_at, confirmed_at, status_updated_at, meta_context",
       )
       .eq("id", id)
       .maybeSingle(),
@@ -45,6 +45,29 @@ export default async function AdminOrderDetailPage({
 
   if (!orderRes.data) notFound();
   const order = orderRes.data;
+  const metaCtx = (order.meta_context ?? {}) as {
+    fbc?: string;
+    fbp?: string;
+    fbclid?: string;
+    externalId?: string;
+    ip?: string;
+    userAgent?: string;
+  };
+  const nameWords = order.customer_name.trim().split(/\s+/).filter(Boolean);
+  const matchSignals = [
+    { label: "Email", ok: Boolean(order.customer_email) },
+    { label: "Phone", ok: Boolean(order.customer_phone) },
+    { label: "First name", ok: nameWords.length >= 1 },
+    { label: "Surname", ok: nameWords.length >= 2 },
+    { label: "City", ok: Boolean(order.city) },
+    { label: "Province", ok: Boolean(order.province) },
+    { label: "Postcode", ok: Boolean(order.postal_code) },
+    { label: "Country", ok: Boolean(order.country) },
+    { label: "External ID", ok: Boolean(metaCtx.externalId) },
+    { label: "Browser ID (fbp)", ok: Boolean(metaCtx.fbp) },
+    { label: "Click ID (fbc)", ok: Boolean(metaCtx.fbc || metaCtx.fbclid) },
+    { label: "IP & UA", ok: Boolean(metaCtx.ip && metaCtx.userAgent) },
+  ];
 
   return (
     <>
@@ -159,6 +182,12 @@ export default async function AdminOrderDetailPage({
                   {order.city}, {order.postal_code}
                 </dd>
               </div>
+              {order.province && (
+                <div>
+                  <dt>Province / Region</dt>
+                  <dd>{order.province}</dd>
+                </div>
+              )}
               <div>
                 <dt>Country</dt>
                 <dd>{order.country}</dd>
@@ -208,6 +237,22 @@ export default async function AdminOrderDetailPage({
                 ))}
               </div>
             )}
+            <div style={{ marginTop: 14, paddingTop: 12, borderTop: "1px solid var(--admin-border)" }}>
+              <div style={{ fontSize: 12, fontWeight: 600, color: "var(--admin-muted-fg)", marginBottom: 8 }}>
+                Match quality signals ({matchSignals.filter((s) => s.ok).length}/{matchSignals.length})
+              </div>
+              <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+                {matchSignals.map((sig) => (
+                  <span
+                    key={sig.label}
+                    className={`admin-pill ${sig.ok ? "admin-pill-success" : "admin-pill-neutral"}`}
+                  >
+                    {sig.ok ? "✓ " : "— "}
+                    {sig.label}
+                  </span>
+                ))}
+              </div>
+            </div>
           </section>
         </div>
       </div>

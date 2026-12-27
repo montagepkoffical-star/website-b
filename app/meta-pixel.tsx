@@ -3,8 +3,13 @@
 import Script from "next/script";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef } from "react";
+import {
+  META_PIXEL_ID,
+  captureFbclidFromUrl,
+  getOrCreateExternalId,
+} from "./meta-attribution.client";
 
-export const META_PIXEL_ID = "879231076673243";
+export { META_PIXEL_ID };
 
 declare global {
   interface Window {
@@ -17,9 +22,10 @@ export function MetaPixel() {
   const initialPath = useRef(true);
 
   useEffect(() => {
-    const click = new URLSearchParams(window.location.search).get("fbclid");
-    if (click && /^[A-Za-z0-9_-]{1,180}$/.test(click)) {
-      sessionStorage.setItem("meta-click-v1", JSON.stringify({ fbclid: click, capturedAt: Date.now() }));
+    captureFbclidFromUrl();
+    const externalId = getOrCreateExternalId();
+    if (externalId && window.fbq) {
+      window.fbq("init", META_PIXEL_ID, { external_id: externalId });
     }
     if (initialPath.current) {
       initialPath.current = false;
@@ -34,7 +40,18 @@ export function MetaPixel() {
     n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;
     t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}
     (window,document,'script','https://connect.facebook.net/en_US/fbevents.js');
-    fbq('init','${META_PIXEL_ID}');
-    fbq('track','PageView');
+    (function(){
+      var extId='';
+      try{
+        extId=localStorage.getItem('mpk_ext_id')||'';
+        if(!/^[A-Za-z0-9_-]{8,120}$/.test(extId)){
+          extId='mpk_'+(crypto.randomUUID?crypto.randomUUID().replace(/-/g,''):String(Date.now())+String(Math.random()).slice(2,10));
+          localStorage.setItem('mpk_ext_id',extId);
+        }
+        document.cookie='mpk_ext_id='+encodeURIComponent(extId)+'; Path=/; Max-Age=31536000; SameSite=Lax'+(location.protocol==='https:'?'; Secure':'');
+      }catch(e){}
+      if(extId){fbq('init','${META_PIXEL_ID}',{external_id:extId});}else{fbq('init','${META_PIXEL_ID}');}
+      fbq('track','PageView');
+    })();
   `}</Script>;
 }

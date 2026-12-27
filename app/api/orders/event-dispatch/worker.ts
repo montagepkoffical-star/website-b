@@ -7,7 +7,13 @@ type TrackingEvent = {
 };
 type Item = { variant_id: string; quantity: number; line_total_minor: number };
 const hash = (value: string) => createHash("sha256").update(value.trim().toLowerCase()).digest("hex");
-const select = "id,order_number,channel,status,currency,total_minor,customer_email,customer_phone,customer_name,meta_context";
+const normalizeGeo = (value: string | null | undefined) => (value ?? "").trim().toLowerCase().replace(/[^a-z0-9]/g, "");
+function normalizeCountryIso(value: string | null | undefined): string {
+  const cleaned = (value ?? "").trim().toLowerCase().replace(/[^a-z]/g, "");
+  if (!cleaned || cleaned === "pakistan" || cleaned === "pk" || cleaned === "pak") return "pk";
+  return cleaned.slice(0, 2);
+}
+const select = "id,order_number,channel,status,currency,total_minor,customer_email,customer_phone,customer_name,city,province,postal_code,country,meta_context";
 
 async function mark(event: TrackingEvent, update: Record<string, unknown>) {
   const response = await adminFetch(
@@ -34,7 +40,15 @@ async function deliver(event: TrackingEvent) {
   const items = await itemResponse.json() as Item[];
   const context = order.meta_context || {};
   const phone = order.customer_phone.replace(/\D/g, "");
-  const firstName = order.customer_name.trim().split(/\s+/)[0];
+  const nameParts = order.customer_name.trim().split(/\s+/).filter(Boolean);
+  const firstName = nameParts[0];
+  const lastName = nameParts.length > 1 ? nameParts.slice(1).join(" ") : undefined;
+  const city = normalizeGeo(order.city);
+  const province = normalizeGeo(order.province);
+  const postal = normalizeGeo(order.postal_code);
+  const country = normalizeCountryIso(order.country);
+  const externalId = context.externalId || (phone ? hash(`mpk:${phone}`) : hash(`mpk:${order.customer_email}`));
+
   const data = {
     event_name: event.event_name,
     event_time: Math.floor(new Date(event.event_time).getTime() / 1000),
@@ -45,6 +59,12 @@ async function deliver(event: TrackingEvent) {
       em: [hash(order.customer_email)],
       ph: phone ? [hash(phone)] : undefined,
       fn: firstName ? [hash(firstName)] : undefined,
+      ln: lastName ? [hash(lastName)] : undefined,
+      ct: city ? [hash(city)] : undefined,
+      st: province ? [hash(province)] : undefined,
+      zp: postal ? [hash(postal)] : undefined,
+      country: country ? [hash(country)] : undefined,
+      external_id: externalId ? [externalId] : undefined,
       client_ip_address: context.ip,
       client_user_agent: context.userAgent,
       fbp: context.fbp,
