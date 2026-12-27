@@ -14,7 +14,7 @@ type OrderInput = {
   click?: { fbclid?: unknown; capturedAt?: unknown };
 };
 type SavedOrder = { orderId: string; orderNumber: number; totalMinor: number; currency: string };
-const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export async function POST(request: Request) {
   const body = await request.json().catch(() => null) as OrderInput | null;
@@ -86,3 +86,4 @@ export async function POST(request: Request) {
   return NextResponse.json({ orderId: saved.orderId, orderNumber: saved.orderNumber, totalMinor: saved.totalMinor,
     currency: saved.currency, whatsappUrl: link ?? null }, { headers: { "cache-control": "no-store" } });
 }
+
