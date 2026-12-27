@@ -7,6 +7,7 @@ import {
   META_PIXEL_ID,
   captureFbclidFromUrl,
   getOrCreateExternalId,
+  syncAttributionCookiesViaHttp,
 } from "./meta-attribution.client";
 
 export { META_PIXEL_ID };
@@ -22,8 +23,9 @@ export function MetaPixel() {
   const initialPath = useRef(true);
 
   useEffect(() => {
-    captureFbclidFromUrl();
+    const fbclid = captureFbclidFromUrl();
     const externalId = getOrCreateExternalId();
+    syncAttributionCookiesViaHttp(fbclid);
     if (externalId && window.fbq) {
       window.fbq("init", META_PIXEL_ID, { external_id: externalId });
     }
@@ -43,12 +45,15 @@ export function MetaPixel() {
     (function(){
       var extId='';
       try{
-        extId=localStorage.getItem('mpk_ext_id')||'';
+        var m=document.cookie.match(/(?:^|;\\s*)mpk_ext_id=([^;]+)/);
+        if(m&&m[1])extId=decodeURIComponent(m[1]);
+        if(!/^[A-Za-z0-9_-]{8,120}$/.test(extId)){
+          extId=localStorage.getItem('mpk_ext_id')||'';
+        }
         if(!/^[A-Za-z0-9_-]{8,120}$/.test(extId)){
           extId='mpk_'+(crypto.randomUUID?crypto.randomUUID().replace(/-/g,''):String(Date.now())+String(Math.random()).slice(2,10));
-          localStorage.setItem('mpk_ext_id',extId);
         }
-        document.cookie='mpk_ext_id='+encodeURIComponent(extId)+'; Path=/; Max-Age=31536000; SameSite=Lax'+(location.protocol==='https:'?'; Secure':'');
+        localStorage.setItem('mpk_ext_id',extId);
       }catch(e){}
       if(extId){fbq('init','${META_PIXEL_ID}',{external_id:extId});}else{fbq('init','${META_PIXEL_ID}');}
       fbq('track','PageView');

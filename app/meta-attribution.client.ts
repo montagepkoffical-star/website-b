@@ -26,12 +26,19 @@ function writeCookie(name: string, value: string, maxAgeSeconds: number) {
 export function getOrCreateExternalId(): string | undefined {
   if (typeof window === "undefined") return undefined;
   try {
-    const existing = window.localStorage.getItem(EXTERNAL_ID_KEY) || readCookie(EXTERNAL_ID_KEY);
-    if (existing && EXTERNAL_ID_PATTERN.test(existing)) {
+    // Prefer server-issued HTTP cookie first so Safari/iOS and server logs share one ID.
+    const fromCookie = readCookie(EXTERNAL_ID_KEY);
+    const fromStorage = window.localStorage.getItem(EXTERNAL_ID_KEY);
+    const existing =
+      (fromCookie && EXTERNAL_ID_PATTERN.test(fromCookie) ? fromCookie : undefined) ??
+      (fromStorage && EXTERNAL_ID_PATTERN.test(fromStorage) ? fromStorage : undefined);
+
+    if (existing) {
       window.localStorage.setItem(EXTERNAL_ID_KEY, existing);
-      if (!readCookie(EXTERNAL_ID_KEY)) writeCookie(EXTERNAL_ID_KEY, existing, 365 * 86400);
+      if (!fromCookie) writeCookie(EXTERNAL_ID_KEY, existing, 365 * 86400);
       return existing;
     }
+
     const created = `mpk_${crypto.randomUUID().replace(/-/g, "")}`;
     window.localStorage.setItem(EXTERNAL_ID_KEY, created);
     writeCookie(EXTERNAL_ID_KEY, created, 365 * 86400);
@@ -41,10 +48,10 @@ export function getOrCreateExternalId(): string | undefined {
   }
 }
 
-export function captureFbclidFromUrl() {
-  if (typeof window === "undefined") return;
+export function captureFbclidFromUrl(): string | undefined {
+  if (typeof window === "undefined") return undefined;
   const fbclid = new URLSearchParams(window.location.search).get("fbclid");
-  if (!fbclid || !FBCLID_PATTERN.test(fbclid)) return;
+  if (!fbclid || !FBCLID_PATTERN.test(fbclid)) return undefined;
   const now = Date.now();
   const payload = JSON.stringify({ fbclid, capturedAt: now });
   try {
@@ -61,6 +68,29 @@ export function captureFbclidFromUrl() {
   if (!existingFbc || !existingFbc.endsWith(`.${fbclid}`)) {
     writeCookie("_fbc", `fb.1.${now}.${fbclid}`, 90 * 86400);
   }
+  return fbclid;
+}
+
+/**
+ * Ensures first-party attribution cookies are upgraded to HTTP Set-Cookie headers
+ * when arriving via client-side navigation or if cookies were absent on initial render.
+ */
+export function syncAttributionCookiesViaHttp(fbclid?: string) {
+  if (typeof window === "undefined") return;
+  const hasExt = Boolean(readCookie(EXTERNAL_ID_KEY));
+  const hasFbp = Boolean(readCookie("_fbp"));
+  const existingFbc = readCookie("_fbc");
+  const needsFbcUpgrade = Boolean(fbclid && (!existingFbc || !existingFbc.endsWith(`.${fbclid}`)));
+  if (hasExt && hasFbp && !needsFbcUpgrade) return;
+
+  const externalId = getOrCreateExternalId();
+  void fetch("/api/attribution", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ fbclid: fbclid ?? null, externalId: externalId ?? null }),
+    keepalive: true,
+    cache: "no-store",
+  }).catch(() => undefined);
 }
 
 export function readMetaClickContext(): {
