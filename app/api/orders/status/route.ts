@@ -4,7 +4,22 @@ import { adminFetch, type OrderRow } from "../supabase-admin";
 import { processTrackingEvents } from "../event-dispatch/worker";
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const statuses = new Set(["pending", "confirmed", "cancelled", "fulfilled"]);
+const statusAliases: Record<string, string> = {
+  pending: "pending",
+  "pending confirmation": "pending",
+  confirmed: "confirmed",
+  approved: "confirmed",
+  "confirmation approved": "confirmed",
+  fulfilled: "fulfilled",
+  delivered: "fulfilled",
+  cancelled: "cancelled",
+  canceled: "cancelled",
+  rejected: "cancelled",
+};
+
+function normalizeStatus(value: unknown): string {
+  return statusAliases[String(value ?? "").trim().toLowerCase()] ?? "";
+}
 
 function authorized(request: Request) {
   const expected = process.env.SHEET_STATUS_SECRET;
@@ -18,8 +33,9 @@ function authorized(request: Request) {
 export async function POST(request: Request) {
   if (!authorized(request)) return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
   const body = await request.json().catch(() => null) as { orderId?: unknown; status?: unknown; expectedStatus?: unknown } | null;
-  if (!body || !uuid.test(String(body.orderId)) || !statuses.has(String(body.status))
-    || !statuses.has(String(body.expectedStatus))) {
+  const nextStatus = normalizeStatus(body?.status);
+  const expectedStatus = normalizeStatus(body?.expectedStatus);
+  if (!body || !uuid.test(String(body.orderId)) || !nextStatus || !expectedStatus) {
     return NextResponse.json({ message: "Invalid status change" }, { status: 400 });
   }
 
@@ -29,14 +45,14 @@ export async function POST(request: Request) {
     if (!currentResponse.ok) throw new Error(`Order lookup failed: ${currentResponse.status}`);
     const current = (await currentResponse.json() as Pick<OrderRow, "id" | "status" | "status_updated_at">[])[0];
     if (!current) return NextResponse.json({ message: "Order not found" }, { status: 404 });
-    if (current.status === body.status) return NextResponse.json({ status: current.status, statusUpdatedAt: current.status_updated_at });
-    if (current.status !== body.expectedStatus) {
+    if (current.status === nextStatus) return NextResponse.json({ status: current.status, statusUpdatedAt: current.status_updated_at });
+    if (current.status !== expectedStatus) {
       return NextResponse.json({ message: "Order changed in Supabase", status: current.status, statusUpdatedAt: current.status_updated_at }, { status: 409 });
     }
     const response = await adminFetch(`orders?id=eq.${id}&status=eq.${encodeURIComponent(current.status)}&select=status,status_updated_at`, {
       method: "PATCH",
       headers: { Prefer: "return=representation" },
-      body: JSON.stringify({ status: body.status }),
+      body: JSON.stringify({ status: nextStatus }),
     });
     if (!response.ok) throw new Error("Order update failed");
     const changed = (await response.json() as Pick<OrderRow, "status" | "status_updated_at">[])[0];

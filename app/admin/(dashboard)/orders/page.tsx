@@ -3,18 +3,18 @@ import { requireAdminForPage } from "@/lib/admin/auth";
 import {
   formatAdminDateTime,
   formatAdminMoney,
-  getOrderStatusMeta,
   getPaymentStatusMeta,
 } from "@/lib/admin/metrics";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import StatusBadge from "../../_components/StatusBadge";
+import OrderInlineStatusControl from "./OrderInlineStatusControl";
 
 const STATUS_TABS = [
   { id: "all", label: "All orders" },
-  { id: "pending", label: "Pending" },
-  { id: "confirmed", label: "To dispatch" },
+  { id: "pending", label: "Pending confirmation" },
+  { id: "confirmed", label: "Approved (To dispatch)" },
   { id: "fulfilled", label: "Fulfilled" },
-  { id: "cancelled", label: "Cancelled" },
+  { id: "cancelled", label: "Rejected / Cancelled" },
 ];
 
 export default async function AdminOrdersPage({
@@ -108,6 +108,13 @@ export default async function AdminOrdersPage({
           </form>
         </div>
 
+        <div className="admin-orders-legend" aria-label="Order status guide">
+          <span className="admin-pill admin-pill-warning">Pending = Call customer to confirm</span>
+          <span className="admin-pill admin-pill-info">Approved = Confirmed &amp; Meta Purchase sent</span>
+          <span className="admin-pill admin-pill-success">Fulfilled = Delivered &amp; COD collected</span>
+          <span className="admin-pill admin-pill-danger">Rejected = Cancelled / Declined</span>
+        </div>
+
         {error ? (
           <div className="admin-alert admin-alert-danger" role="alert">
             Could not load orders: {error.message}
@@ -128,7 +135,7 @@ export default async function AdminOrdersPage({
                   <th>Source</th>
                   <th className="admin-num">Amount</th>
                   <th>Payment</th>
-                  <th>Status</th>
+                  <th>Status &amp; confirmation</th>
                 </tr>
               </thead>
               <tbody>
@@ -144,7 +151,9 @@ export default async function AdminOrdersPage({
                     </td>
                     <td>
                       <div>{order.customer_name}</div>
-                      <small style={{ color: "var(--admin-muted-fg)" }}>{order.city}</small>
+                      <small style={{ color: "var(--admin-muted-fg)" }}>
+                        {order.customer_phone} · {order.city}
+                      </small>
                     </td>
                     <td>
                       <span className="admin-pill admin-pill-neutral">
@@ -158,7 +167,11 @@ export default async function AdminOrdersPage({
                       <StatusBadge meta={getPaymentStatusMeta(order.status)} />
                     </td>
                     <td>
-                      <StatusBadge meta={getOrderStatusMeta(order.status)} />
+                      <OrderInlineStatusControl
+                        orderId={order.id}
+                        orderNumber={order.order_number}
+                        currentStatus={order.status}
+                      />
                     </td>
                   </tr>
                 ))}

@@ -61,16 +61,16 @@ export default function OrderStatusActions({
             onClick={() =>
               void changeStatus(
                 "confirmed",
-                "Confirm this order as an accepted sale? This records confirmation and queues Meta Purchase tracking.",
+                "Approve & confirm this order as an accepted sale? This records confirmation and queues Meta Purchase tracking.",
               )
             }
           >
             {pendingTarget === "confirmed" ? (
-              <LoaderCircle size={15} aria-hidden="true" />
+              <LoaderCircle size={15} className="admin-spin" aria-hidden="true" />
             ) : (
               <CheckCircle2 size={15} aria-hidden="true" />
             )}
-            Confirm order
+            Approve &amp; confirm
           </button>
         )}
         {currentStatus === "confirmed" && (
@@ -98,11 +98,11 @@ export default function OrderStatusActions({
             }
           >
             {pendingTarget === "cancelled" ? (
-              <LoaderCircle size={15} aria-hidden="true" />
+              <LoaderCircle size={15} className="admin-spin" aria-hidden="true" />
             ) : (
               <XCircle size={15} aria-hidden="true" />
             )}
-            Cancel order
+            Reject / cancel
           </button>
         )}
       </div>

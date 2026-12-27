@@ -4,20 +4,28 @@ import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowRight, Minus, Plus, ShoppingBag, Tag, Trash2, Truck, X } from "lucide-react";
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  cartLinesFromRaw as linesFor,
+  parseClientCart as parseCart,
+  readClientCartRaw,
+  useHydratedCartRaw as useCartRaw,
+  writeClientCart as saveCart,
+} from "../cart-storage.client";
 import { formatMoney } from "../product-hero/utils";
 import "./cart.css";
 
 type CartLine = { variantId: string; quantity: number; name: string; slug: string; variant: string; currency: string; priceMinor: number; basePriceMinor: number; lineTotalMinor: number; discountMinor: number; discountPercent: number; nextTier: { additional: number; percentOff: number } | null; image: { src: string; alt: string; width: number; height: number } | null; stock: number; available: boolean };
 type Quote = { lines: CartLine[]; subtotalMinor: number; discountMinor: number; totalMinor: number; currency: string | null };
 type Removed = { variantId: string; quantity: number; name: string };
-const storageKey = "local-cart-v1";
-function subscribe(callback: () => void) { window.addEventListener("storage", callback); window.addEventListener("cart-change", callback); return () => { window.removeEventListener("storage", callback); window.removeEventListener("cart-change", callback); }; }
-function useCartRaw() { return useSyncExternalStore(subscribe, () => localStorage.getItem(storageKey) || "{}", () => "{}"); }
-function parseCart(raw: string): Record<string, number> { try { const parsed: unknown = JSON.parse(raw); if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return {}; return Object.fromEntries(Object.entries(parsed).filter(([id, value]) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id) && Number.isInteger(value) && Number(value) > 0 && Number(value) <= 999)); } catch { return {}; } }
-function linesFor(raw: string) { return Object.entries(parseCart(raw)).map(([variantId, quantity]) => ({ variantId, quantity })); }
-async function getQuote(raw: string): Promise<Quote> { const response = await fetch("/api/checkout/quote", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ lines: linesFor(raw) }), cache: "no-store" }); const data = await response.json() as Quote & { message?: string }; if (!response.ok) throw new Error(data.message || "Could not load your cart."); return data; }
-function saveCart(cart: Record<string, number>) { localStorage.setItem(storageKey, JSON.stringify(cart)); window.dispatchEvent(new Event("cart-change")); }
+async function getQuote(raw: string, signal?: AbortSignal): Promise<Quote> {
+  const lines = linesFor(raw);
+  if (!lines.length) return { lines: [], subtotalMinor: 0, discountMinor: 0, totalMinor: 0, currency: null };
+  const response = await fetch("/api/checkout/quote", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ lines }), cache: "no-store", signal });
+  const data = await response.json() as Quote & { message?: string };
+  if (!response.ok) throw new Error(data.message || "Could not load your cart.");
+  return data;
+}
 
 export default function CartClient() {
   const raw = useCartRaw();
@@ -39,9 +47,14 @@ export default function CartClient() {
   useEffect(() => { if (removed) undoButton.current?.focus(); }, [removed]);
 
   useEffect(() => {
+    if (raw === null) return;
     const current = ++version.current;
-    queueMicrotask(() => { setLoading(true); setError(""); });
-    void getQuote(raw).then(data => { if (current === version.current) { setQuote(data); setLoading(false); } }).catch(cause => { if (current === version.current) { setError(cause instanceof Error ? cause.message : "Could not load your cart."); setLoading(false); } });
+    const controller = new AbortController();
+    queueMicrotask(() => { if (!controller.signal.aborted && current === version.current) { setLoading(true); setError(""); } });
+    void getQuote(raw, controller.signal)
+      .then(data => { if (!controller.signal.aborted && current === version.current) { setQuote(data); setLoading(false); } })
+      .catch(cause => { if (!controller.signal.aborted && current === version.current) { setError(cause instanceof Error ? cause.message : "Could not load your cart."); setLoading(false); } });
+    return () => controller.abort();
   }, [raw, retry]);
 
   useEffect(() => {
@@ -60,7 +73,7 @@ export default function CartClient() {
     if (busy.current || checkingOut) return false;
     if (!Number.isInteger(quantity) || quantity < 0 || quantity > 999) return false;
     busy.current = true; setPendingId(variantId); setError(""); setStatus(removal ? "Removing item…" : "Updating quantity…");
-    const currentCart = parseCart(localStorage.getItem(storageKey) || "{}");
+    const currentCart = parseCart(readClientCartRaw());
     const oldQuantity = currentCart[variantId] || 0;
     const line = quote?.lines.find(item => item.variantId === variantId);
     const nextCart = { ...currentCart };
@@ -77,12 +90,12 @@ export default function CartClient() {
     finally { busy.current = false; setPendingId(null); }
   }, [checkingOut, quote]);
 
-  const undo = async () => { if (!removed || busy.current) return; const current = removed; setRemoved(null); const cart = parseCart(localStorage.getItem(storageKey) || "{}"); if (!await changeQuantity(current.variantId, (cart[current.variantId] || 0) + current.quantity)) setRemoved(current); };
+  const undo = async () => { if (!removed || busy.current) return; const current = removed; setRemoved(null); const cart = parseCart(readClientCartRaw()); if (!await changeQuantity(current.variantId, (cart[current.variantId] || 0) + current.quantity)) setRemoved(current); };
   const proceed = async () => {
     if (busy.current || checkingOut || loading || !quote?.lines.length || quote.lines.some(line => !line.available) || !quote.currency) return;
     setCheckingOut(true); setError("");
     try {
-      const fresh = await getQuote(localStorage.getItem(storageKey) || "{}");
+      const fresh = await getQuote(readClientCartRaw());
       if (!fresh.lines.length || fresh.lines.some(line => !line.available) || !fresh.currency) { setQuote(fresh); throw new Error("Review unavailable items before checkout."); }
       if (fresh.totalMinor !== quote.totalMinor || fresh.discountMinor !== quote.discountMinor) { setQuote(fresh); throw new Error("Your cart total changed. Review the updated prices before checkout."); }
       router.push("/checkout");
