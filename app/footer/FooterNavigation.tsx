@@ -22,6 +22,11 @@ export default function FooterNavigation({ featured }: { featured: boolean }) {
     ...(featured ? [{ label: "Featured products", href: "/products?featured=1" }] : []),
     { label: "Current offers", href: "/products?offers=1" },
   ];
-  const care: FooterLink[] = [{ label: "Review cart & checkout", href: "/checkout" }, { label: "My wishlist", action: "wishlist" }];
+  const care: FooterLink[] = [
+    { label: "Review cart & checkout", href: "/checkout" },
+    { label: "My wishlist", action: "wishlist" },
+    { label: "Return & Refund Policy", href: "/return-refund-policy" },
+    { label: "Privacy Policy", href: "/privacy-policy" },
+  ];
   return <nav className="footer-navigation" aria-label="Footer navigation"><FooterGroup title="Explore" links={explore} initiallyOpen={false} /><FooterGroup title="Customer care" links={care} initiallyOpen /></nav>;
 }

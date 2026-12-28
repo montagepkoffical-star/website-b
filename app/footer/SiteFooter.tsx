@@ -18,7 +18,7 @@ export default async function SiteFooter({ navigation }: { navigation: Navigatio
   const services = [
     { title: "Delivery", subtitle: publicData.shippingSummary ? "Shipping information" : "Information not published", icon: Truck, href: publicData.shippingSummary ? "#footer-shipping-info" : undefined },
     { title: "Order tracking", subtitle: "Tracking not available", icon: Package },
-    { title: "Returns & refunds", subtitle: publicData.returnsSummary ? "View our policy summary" : "Policy not published", icon: RefreshCcw, href: publicData.returnsSummary ? "#footer-returns-info" : undefined },
+    { title: "Returns & refunds", subtitle: "7-day return & refund policy", icon: RefreshCcw, href: "/return-refund-policy" },
     { title: "Here to help", subtitle: supportUrl ? "Contact our team" : "Support not configured", icon: Headset, href: supportUrl },
   ];
   const year = await getCurrentYear();
@@ -32,6 +32,12 @@ export default async function SiteFooter({ navigation }: { navigation: Navigatio
     <div className="footer-main"><div className="footer-brand"><Link href="/" className="footer-brand-name" aria-label={`${navigation.brand} home`}><Image src="/brand/montagepk-full.webp" alt="" width={1261} height={290} /></Link><p>Thoughtfully selected everyday essentials for a simpler, better way to live.</p></div><FooterNavigation featured={navigation.hasFeatured} /><section className="footer-contact"><h2>Get in touch</h2><p>Questions about a product or an existing order? We’re here to help.</p>{supportUrl ? <a href={supportUrl} className="footer-whatsapp" target="_blank" rel="noopener noreferrer"><MessageCircle aria-hidden />Chat on WhatsApp</a> : <p className="footer-unavailable">Contact details are not configured.</p>}</section></div>
     <div className="footer-wordmark" aria-hidden="true">{navigation.brand}</div>
     <Link href="/" className="footer-wordmark-logo" aria-label={`${navigation.brand} home`}><Image src="/brand/montagepk-icon.webp" alt="" width={294} height={283} /></Link>
-    <div className="footer-legal"><span>© {year} {navigation.brand}. All rights reserved.</span><span className="footer-legal-unavailable">Policies and payment details will appear here when published.</span></div>
+    <div className="footer-legal">
+      <span>© {year} {navigation.brand}. All rights reserved.</span>
+      <nav className="footer-legal-links" aria-label="Legal policies">
+        <Link href="/privacy-policy">Privacy Policy</Link>
+        <Link href="/return-refund-policy">Return &amp; Refund Policy</Link>
+      </nav>
+    </div>
   </footer>;
 }
