@@ -83,6 +83,7 @@ export async function getStoreCurrencyAndThreshold(supabase: SupabaseClient): Pr
   currency: string;
   lowStockThreshold: number;
   whatsappNumber: string | null;
+  whatsappUrl: string | null;
   storefrontName: string;
 }> {
   const [storeRes, adminRes] = await Promise.all([
@@ -92,6 +93,7 @@ export async function getStoreCurrencyAndThreshold(supabase: SupabaseClient): Pr
 
   let currency = "PKR";
   let whatsappNumber: string | null = null;
+  let whatsappUrl: string | null = null;
   let storefrontName = "MONTAGEPK";
   for (const row of storeRes.data ?? []) {
     if (row.key === "supported_currency" && typeof row.value === "string" && /^[A-Z]{3}$/.test(row.value)) {
@@ -99,6 +101,9 @@ export async function getStoreCurrencyAndThreshold(supabase: SupabaseClient): Pr
     }
     if (row.key === "whatsapp_number" && typeof row.value === "string") {
       whatsappNumber = row.value;
+    }
+    if (row.key === "whatsapp_url" && typeof row.value === "string") {
+      whatsappUrl = row.value;
     }
     if (row.key === "storefront_name" && typeof row.value === "string" && row.value.trim()) {
       storefrontName = row.value.trim();
@@ -112,7 +117,7 @@ export async function getStoreCurrencyAndThreshold(supabase: SupabaseClient): Pr
     }
   }
 
-  return { currency, lowStockThreshold, whatsappNumber, storefrontName };
+  return { currency, lowStockThreshold, whatsappNumber, whatsappUrl, storefrontName };
 }
 
 export async function getAttentionCounts(

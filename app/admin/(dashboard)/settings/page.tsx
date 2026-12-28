@@ -9,7 +9,7 @@ export default async function AdminSettingsPage() {
   if (!auth.ok) return null;
 
   const supabase = await createSupabaseServerClient();
-  const { currency, lowStockThreshold, whatsappNumber, storefrontName } =
+  const { currency, lowStockThreshold, whatsappNumber, whatsappUrl, storefrontName } =
     await getStoreCurrencyAndThreshold(supabase);
 
   return (
@@ -49,6 +49,10 @@ export default async function AdminSettingsPage() {
             <div>
               <dt>WhatsApp number</dt>
               <dd className="admin-tabular">{whatsappNumber ?? "Not configured"}</dd>
+            </div>
+            <div>
+              <dt>WhatsApp link</dt>
+              <dd style={{ wordBreak: "break-all" }}>{whatsappUrl ?? "Not configured"}</dd>
             </div>
           </dl>
         </section>

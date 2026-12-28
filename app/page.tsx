@@ -41,8 +41,8 @@ export default async function Home() {
     <HomepageHero media={products.find(item => item.slug === "demo-solid-bottle")?.media} />
     <ShopByCategorySection categories={categories.categories.filter(item => !item.parentId).slice(0, 5)} total={categories.total} />
     <EditorialShoppingSection products={products} campaign={content.editorial} />
-    <StoreBenefitsSection shippingSummary={policy.shippingSummary} returnsSummary={policy.returnsSummary} paymentSummary={content.paymentSummary} whatsappNumber={content.whatsappNumber} />
+    <StoreBenefitsSection shippingSummary={policy.shippingSummary} returnsSummary={policy.returnsSummary} paymentSummary={content.paymentSummary} whatsappNumber={content.whatsappNumber} whatsappUrl={content.whatsappUrl} />
     <CustomerReviewsSection reviews={[...suppliedReviews, ...content.reviews]} products={products} />
-    <FaqSection items={content.faqs} whatsappNumber={content.whatsappNumber} />
+    <FaqSection items={content.faqs} whatsappNumber={content.whatsappNumber} whatsappUrl={content.whatsappUrl} />
   </main>;
 }

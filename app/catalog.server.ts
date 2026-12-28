@@ -1,4 +1,5 @@
 import "server-only";
+import { sanitizeWhatsappUrl } from "./product-hero/utils";
 import type { ProductHeroData } from "./product-hero/types";
 import { STORE_QUANTITY_BREAKS } from "./quantity-break/pricing";
 
@@ -9,7 +10,7 @@ type OptionRow = { id: string; product_id: string; name: string; key: string; di
 type ValueRow = { id: string; option_id: string; label: string; swatch_hex: string | null; sort_order: number };
 type VariantValueRow = { variant_id: string; option_id: string; value_id: string };
 export type CardData = { id: string; slug: string; name: string; attribute?: string; category?: string; currency: string; priceMinor: number; compareAtMinor?: number; media?: { src: string; alt: string; width: number; height: number }; swatches?: { label: string; hex: string }[]; action: "quick" | "options"; variantId?: string; stock?: number | null; createdAt?: string; publishedAt?: string | null; featured?: boolean };
-export type NavigationData = { brand: string; categories: { id: string; slug: string; name: string }[]; features: { title: string; href: string; media: NonNullable<CardData["media"]> }[]; products: CardData[]; hasFeatured: boolean; announcement?: { id: string; message: string; destination?: string; dismissible: boolean }; whatsappNumber?: string };
+export type NavigationData = { brand: string; categories: { id: string; slug: string; name: string }[]; features: { title: string; href: string; media: NonNullable<CardData["media"]> }[]; products: CardData[]; hasFeatured: boolean; announcement?: { id: string; message: string; destination?: string; dismissible: boolean }; whatsappNumber?: string; whatsappUrl?: string };
 export type CategoryView = { id: string; slug: string; name: string; description: string | null; parentId: string | null; count: number; media?: CardData["media"]; href: string };
 
 const url = process.env.SUPABASE_URL;
@@ -131,7 +132,7 @@ export async function getNavigationData(): Promise<NavigationData> {
   if (!catalogConfigured()) return { brand: "MONTAGEPK", categories: [], features: [], products: [], hasFeatured: false };
   const [categories, settings, cards, memberships, announcements] = await Promise.all([
     read<{ id: string; slug: string; name: string; parent_id: string | null }>("categories", { select: "id,slug,name,parent_id", order: "sort_order.asc,name.asc" }),
-    read<{ key: string; value: unknown }>("store_settings", { key: "in.(storefront_name,whatsapp_number)", select: "key,value" }),
+    read<{ key: string; value: unknown }>("store_settings", { key: "in.(storefront_name,whatsapp_number,whatsapp_url)", select: "key,value" }),
     getCatalogProducts(100),
     read<{ product_id: string; category_id: string }>("product_categories", { select: "product_id,category_id" }),
     read<{ id: string; message: string; destination: string | null; is_dismissible: boolean }>("announcements", { select: "id,message,destination,is_dismissible", order: "priority.desc,starts_at.desc", limit: "1" }).catch(() => []),
@@ -140,6 +141,8 @@ export async function getNavigationData(): Promise<NavigationData> {
   const brand = typeof configuredName === "string" && configuredName.trim() ? configuredName.trim() : "MONTAGEPK";
   const configuredPhone = settings.find(item => item.key === "whatsapp_number")?.value;
   const whatsappNumber = typeof configuredPhone === "string" && /^\d{8,15}$/.test(configuredPhone) ? configuredPhone : undefined;
+  const configuredUrl = sanitizeWhatsappUrl(settings.find(item => item.key === "whatsapp_url")?.value);
+  const whatsappUrl = configuredUrl ?? (whatsappNumber ? `https://wa.me/${whatsappNumber}?text=${encodeURIComponent("Hello, I need help with a product or order.")}` : undefined);
   const activeAnnouncement = announcements[0];
   const announcement = activeAnnouncement ? { id: activeAnnouncement.id, message: activeAnnouncement.message, destination: activeAnnouncement.destination ?? undefined, dismissible: activeAnnouncement.is_dismissible } : undefined;
   const topLevel = categories.filter(item => !item.parent_id).slice(0, 5);
@@ -148,7 +151,7 @@ export async function getNavigationData(): Promise<NavigationData> {
     const card = cards.find(item => item.media && memberships.some(link => link.category_id === category.id && link.product_id === item.id));
     return card?.media ? [{ title: category.name, href: `/products?category=${encodeURIComponent(category.slug)}`, media: card.media }] : [];
   });
-  return { brand, categories: topLevel, features, products: cards, hasFeatured: cards.some(item => item.featured), announcement, whatsappNumber };
+  return { brand, categories: topLevel, features, products: cards, hasFeatured: cards.some(item => item.featured), announcement, whatsappNumber, whatsappUrl };
 }
 export async function getCategoryDirectory(): Promise<{ categories: CategoryView[]; total: number }> {
   const [rows, memberships, products] = await Promise.all([

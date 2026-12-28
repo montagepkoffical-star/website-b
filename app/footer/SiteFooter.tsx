@@ -14,7 +14,7 @@ async function getCurrentYear() {
 
 export default async function SiteFooter({ navigation }: { navigation: NavigationData }) {
   const publicData = await getFooterPublicData();
-  const supportUrl = navigation.whatsappNumber ? `https://wa.me/${navigation.whatsappNumber}?text=${encodeURIComponent("Hello, I need help with a product or order.")}` : undefined;
+  const supportUrl = navigation.whatsappUrl || (navigation.whatsappNumber ? `https://wa.me/${navigation.whatsappNumber}?text=${encodeURIComponent("Hello, I need help with a product or order.")}` : undefined);
   const services = [
     { title: "Delivery", subtitle: publicData.shippingSummary ? "Shipping information" : "Information not published", icon: Truck, href: publicData.shippingSummary ? "#footer-shipping-info" : undefined },
     { title: "Order tracking", subtitle: "Tracking not available", icon: Package },
@@ -25,7 +25,7 @@ export default async function SiteFooter({ navigation }: { navigation: Navigatio
   return <footer id="site-footer" className="site-footer">
     <div className="footer-services" aria-label="Store information">{services.map(service => {
       const content = <><service.icon aria-hidden strokeWidth={2} /><span><strong>{service.title}</strong><small>{service.subtitle}</small></span></>;
-      return service.href ? <a key={service.title} href={service.href} className="footer-service">{content}</a> : <div key={service.title} className="footer-service footer-service-unavailable">{content}</div>;
+      return service.href ? <a key={service.title} href={service.href} className="footer-service" {...(service.href.startsWith("https:") ? { target: "_blank", rel: "noopener noreferrer" } : {})}>{content}</a> : <div key={service.title} className="footer-service footer-service-unavailable">{content}</div>;
     })}</div>
     <section className="footer-newsletter" aria-labelledby="footer-newsletter-title"><div className="footer-newsletter-content"><span className="footer-eyebrow">THE {navigation.brand.toLocaleUpperCase()} EDIT</span><h2 id="footer-newsletter-title">Good finds.<span> Better days.</span></h2><p>Discover new arrivals, everyday essentials and exclusive offers.</p><div className="footer-newsletter-form"><label className="sr-only" htmlFor="footer-newsletter-email">Your email address</label><input id="footer-newsletter-email" name="email" type="email" autoComplete="email" inputMode="email" placeholder="Your email address" disabled /><button type="button" disabled>Subscribe <ArrowRight aria-hidden /></button></div><p className="footer-newsletter-note" role="status">Newsletter signup is not available yet.</p></div><div className="footer-newsletter-media"><Image src="/footer-editorial-products.webp" alt="LED tap light and pink lint remover in a green studio setting" fill sizes="(max-width: 767px) 100vw, 42vw" /></div></section>
     {(publicData.shippingSummary || publicData.returnsSummary) && <div className="footer-policy-summaries">{publicData.shippingSummary && <section id="footer-shipping-info"><h2>Shipping information</h2><p>{publicData.shippingSummary}</p></section>}{publicData.returnsSummary && <section id="footer-returns-info"><h2>Returns & refunds</h2><p>{publicData.returnsSummary}</p></section>}</div>}

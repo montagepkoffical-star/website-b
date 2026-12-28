@@ -23,5 +23,6 @@ test("prices and discounts use integer minor units", () => {
 });
 test("WhatsApp link validates phone and encodes message", () => {
   assert.equal(whatsappUrl("+12345678901", "Bottle & teal"), "https://wa.me/12345678901?text=Bottle%20%26%20teal");
+  assert.equal(whatsappUrl("https://api.whatsapp.com/message/FRZGQ24OKTLFJ1?autoload=1&app_absent=0", "Hello"), "https://api.whatsapp.com/message/FRZGQ24OKTLFJ1?autoload=1&app_absent=0");
   assert.equal(whatsappUrl("invalid", "Message"), undefined);
 });

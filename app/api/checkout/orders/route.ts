@@ -45,11 +45,18 @@ export async function POST(request: Request) {
   const key = process.env.SUPABASE_PUBLISHABLE_KEY!;
   let phone: string | undefined;
   if (body.channel === "whatsapp") {
-    const settings = await fetch(`${base}/rest/v1/store_settings?key=eq.whatsapp_number&select=value&limit=1`,
+    const settings = await fetch(`${base}/rest/v1/store_settings?key=in.(whatsapp_number,whatsapp_url)&select=key,value`,
       { headers: { apikey: key }, cache: "no-store" });
     if (!settings.ok) return NextResponse.json({ message: "WhatsApp ordering is temporarily unavailable." }, { status: 503 });
-    const rows = await settings.json() as { value: unknown }[];
-    phone = typeof rows[0]?.value === "string" ? rows[0].value : undefined;
+    const rows = await settings.json() as { key: string; value: unknown }[];
+    const urlVal = rows.find(r => r.key === "whatsapp_url")?.value;
+    const phoneVal = rows.find(r => r.key === "whatsapp_number")?.value;
+    const candidate = typeof urlVal === "string" && whatsappUrl(urlVal, "Order")
+      ? urlVal
+      : typeof phoneVal === "string"
+        ? phoneVal
+        : undefined;
+    phone = candidate;
     if (!phone || !whatsappUrl(phone, "Order"))
       return NextResponse.json({ message: "WhatsApp ordering is temporarily unavailable." }, { status: 503 });
   }
