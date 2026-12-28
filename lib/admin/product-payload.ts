@@ -156,6 +156,7 @@ export function parseProductInput(
 }
 
 export function revalidateCatalogPaths(slugs: string[], productId?: string) {
+  revalidatePath("/", "layout");
   revalidatePath("/");
   revalidatePath("/products");
   revalidatePath("/categories");

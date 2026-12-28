@@ -308,21 +308,60 @@ export async function PATCH(
     chosenPrimaryId = currentPrimary?.id ?? firstOrderedImage ?? null;
   }
 
-  // Persist order & is_primary cleanly
-  await Promise.all(
+  // 1. Clear any existing primary thumbnail first so media_primary_generic_idx never collides.
+  const clearPrimaryRes = await adminFetch(
+    `product_media?product_id=eq.${encodeURIComponent(id)}&is_primary=eq.true`,
+    {
+      method: "PATCH",
+      body: JSON.stringify({ is_primary: false }),
+    },
+  );
+  if (!clearPrimaryRes.ok) {
+    const errText = await clearPrimaryRes.text().catch(() => "");
+    return NextResponse.json(
+      { message: `Could not clear previous thumbnail: ${errText.slice(0, 140)}` },
+      { status: 503 },
+    );
+  }
+
+  // 2. Persist sort_order across all media rows and verify every update succeeded.
+  const orderResults = await Promise.all(
     finalOrder.map((mediaId, index) =>
       adminFetch(
         `product_media?id=eq.${encodeURIComponent(mediaId)}&product_id=eq.${encodeURIComponent(id)}`,
         {
           method: "PATCH",
-          body: JSON.stringify({
-            sort_order: index,
-            is_primary: chosenPrimaryId === mediaId,
-          }),
+          body: JSON.stringify({ sort_order: index }),
         },
       ),
     ),
   );
+  const failedOrder = orderResults.find((res) => !res.ok);
+  if (failedOrder) {
+    const errText = await failedOrder.text().catch(() => "");
+    return NextResponse.json(
+      { message: `Could not save gallery order: ${errText.slice(0, 140)}` },
+      { status: 503 },
+    );
+  }
+
+  // 3. Set is_primary = true on the chosen thumbnail image after old primary is cleared.
+  if (chosenPrimaryId) {
+    const setPrimaryRes = await adminFetch(
+      `product_media?id=eq.${encodeURIComponent(chosenPrimaryId)}&product_id=eq.${encodeURIComponent(id)}`,
+      {
+        method: "PATCH",
+        body: JSON.stringify({ is_primary: true }),
+      },
+    );
+    if (!setPrimaryRes.ok) {
+      const errText = await setPrimaryRes.text().catch(() => "");
+      return NextResponse.json(
+        { message: `Could not save storefront thumbnail: ${errText.slice(0, 140)}` },
+        { status: 503 },
+      );
+    }
+  }
 
   revalidateCatalogPaths([product.slug], id);
   return NextResponse.json({ ok: true, primaryImageId: chosenPrimaryId });

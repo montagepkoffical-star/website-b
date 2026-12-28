@@ -69,7 +69,11 @@ export default function ProductMediaManager({
     media.find((m) => m.media_type === "image") ||
     null;
 
-  async function persistMediaOrder(nextList: MediaItem[], primaryImageId: string | null) {
+  async function persistMediaOrder(
+    nextList: MediaItem[],
+    primaryImageId: string | null,
+    previousList: MediaItem[],
+  ) {
     setSavingOrder(true);
     setError("");
     try {
@@ -96,6 +100,7 @@ export default function ProductMediaManager({
       setStatus("Saved gallery order & storefront thumbnail.");
       router.refresh();
     } catch (err) {
+      setMedia(previousList);
       setError(err instanceof Error ? err.message : "Could not save media order.");
     } finally {
       setSavingOrder(false);
@@ -119,6 +124,7 @@ export default function ProductMediaManager({
         ? moved.id
         : primaryImage?.id ?? firstImage?.id ?? null;
 
+    const previousList = media;
     setMedia(
       updated.map((item, idx) => ({
         ...item,
@@ -126,7 +132,7 @@ export default function ProductMediaManager({
         is_primary: item.id === nextPrimaryId,
       })),
     );
-    void persistMediaOrder(updated, nextPrimaryId);
+    void persistMediaOrder(updated, nextPrimaryId, previousList);
   }
 
   function stepMedia(index: number, delta: -1 | 1) {
@@ -138,10 +144,11 @@ export default function ProductMediaManager({
   function setThumbnail(imageId: string) {
     const target = media.find((item) => item.id === imageId);
     if (!target || target.media_type !== "image") return;
+    const previousList = media;
     setMedia((prev) =>
       prev.map((item) => ({ ...item, is_primary: item.id === imageId })),
     );
-    void persistMediaOrder(media, imageId);
+    void persistMediaOrder(media, imageId, previousList);
   }
 
   async function handleUpload(event: React.FormEvent) {
