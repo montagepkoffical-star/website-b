@@ -1,5 +1,6 @@
 import { after, NextResponse } from "next/server";
 import { catalogConfigured } from "../../../catalog.server";
+import { normalizePakistaniPhoneForOrder } from "../../../checkout/phone";
 import { formatMoney, whatsappUrl } from "../../../product-hero/utils";
 import { orderMetaContext } from "./meta-capi";
 import { adminConfig } from "../../orders/supabase-admin";
@@ -30,12 +31,13 @@ export async function POST(request: Request) {
   }
   const contact = body.fields as Record<string, unknown>;
   const email = typeof contact.email === "string" ? contact.email.trim() : "";
-  const customerPhone = typeof contact.phone === "string" ? contact.phone : "";
+  const rawPhone = typeof contact.phone === "string" ? contact.phone : "";
+  const customerPhone = normalizePakistaniPhoneForOrder(rawPhone);
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254) {
     return NextResponse.json({ message: "Enter a valid email address." }, { status: 400 });
   }
-  if (!/^\+923[0-9]{9}$/.test(customerPhone)) {
-    return NextResponse.json({ message: "Enter a Pakistani mobile number starting with +92, for example +923001234567." }, { status: 400 });
+  if (!customerPhone) {
+    return NextResponse.json({ message: "Enter a Pakistani mobile number in 0313-9313848 format." }, { status: 400 });
   }
   if (!catalogConfigured()) {
     return NextResponse.json({ message: "Ordering is temporarily unavailable." }, { status: 503 });
@@ -69,7 +71,7 @@ export async function POST(request: Request) {
     body: JSON.stringify({
       p_channel: body.channel,
       p_lines: body.lines,
-      p_customer: body.fields,
+      p_customer: { ...contact, email, phone: customerPhone },
       p_idempotency_key: body.idempotencyKey,
       p_expected_total_minor: body.quoteTotalMinor,
       p_meta_context: orderMetaContext(request, body.click),

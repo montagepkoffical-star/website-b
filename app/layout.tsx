@@ -10,7 +10,10 @@ import SiteFooter from "./footer/SiteFooter";
 import CartDrawer from "./cart/CartDrawer";
 import { MetaPixel } from "./meta-pixel";
 import StorefrontShell from "./StorefrontShell";
+import WhatsappFloat from "./WhatsappFloat";
 import { getNavigationData, type NavigationData } from "./catalog.server";
+
+const DEFAULT_WHATSAPP_URL = "https://api.whatsapp.com/message/FRZGQ24OKTLFJ1?autoload=1&app_absent=0";
 
 export const instant = false;
 
@@ -28,6 +31,7 @@ const optika = localFont({
 export const metadata: Metadata = { title: "MONTAGEPK", description: "Thoughtfully selected everyday essentials." };
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const navigation: NavigationData = await getNavigationData().catch(() => ({ brand: "MONTAGEPK", categories: [], features: [], products: [], hasFeatured: false }));
+  const whatsappHref = navigation.whatsappUrl || (navigation.whatsappNumber ? `https://wa.me/${navigation.whatsappNumber}?text=${encodeURIComponent("Hello, I need help with a product or order.")}` : DEFAULT_WHATSAPP_URL);
   return <html lang="en" className={optika.variable}><body>
     <Script id="google-tag-manager" strategy="afterInteractive">{`
       (function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':
@@ -41,7 +45,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     <StorefrontShell
       header={<SiteHeader data={navigation} />}
       footer={<SiteFooter navigation={navigation} />}
-      extras={<><CartDrawer /><Analytics /><MetaPixel /></>}
+      extras={<><CartDrawer /><WhatsappFloat href={whatsappHref} /><Analytics /><MetaPixel /></>}
     >{children}</StorefrontShell>
   </body></html>;
 }

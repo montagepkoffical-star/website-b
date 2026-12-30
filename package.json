@@ -8,7 +8,7 @@
     "start": "next start",
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
-    "test": "node --test --test-isolation=none app/product-hero/*.test.mjs app/quick-add/*.test.mjs app/quantity-break/*.test.mjs",
+    "test": "node --test --test-isolation=none app/product-hero/*.test.mjs app/quick-add/*.test.mjs app/quantity-break/*.test.mjs app/checkout/*.test.mjs",
     "check:tokens": "node scripts/check-tokens.mjs"
   },
   "dependencies": {

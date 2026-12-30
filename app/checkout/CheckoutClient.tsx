@@ -12,6 +12,7 @@ import {
 } from "../cart-storage.client";
 import { formatMoney } from "../product-hero/utils";
 import { applyPixelAdvancedMatching, readMetaClickContext } from "../meta-attribution.client";
+import { formatPakistaniPhoneInput, normalizePakistaniPhoneForOrder } from "./phone";
 import "./checkout.css";
 
 type Line = { variantId: string; quantity: number; name: string; slug: string; variant: string; currency: string; priceMinor: number; stock: number; available: boolean };
@@ -26,6 +27,7 @@ export default function CheckoutClient() {
   const [confirmation, setConfirmation] = useState<Confirmation | null>(null);
   const [modalOpen, setModalOpen] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [phoneInput, setPhoneInput] = useState("");
   const requestKey = useRef<string | null>(null);
   const quoteVersion = useRef(0);
   const checkoutTracked = useRef(false);
@@ -88,12 +90,46 @@ export default function CheckoutClient() {
       setCopied(false);
     }
   }
+  function handlePhoneChange(event: React.ChangeEvent<HTMLInputElement>) {
+    const input = event.currentTarget;
+    const rawValue = input.value;
+    const selectionStart = input.selectionStart ?? rawValue.length;
+    const digitsBeforeCursor = rawValue.slice(0, selectionStart).replace(/\D/g, "").length;
+    const formatted = formatPakistaniPhoneInput(rawValue);
+    setPhoneInput(formatted);
+    input.setCustomValidity("");
+    requestAnimationFrame(() => {
+      if (document.activeElement !== input) return;
+      let digitsSeen = 0;
+      let nextCursor = formatted.length;
+      for (let i = 0; i < formatted.length; i++) {
+        if (/\d/.test(formatted[i])) digitsSeen++;
+        if (digitsSeen >= digitsBeforeCursor) {
+          nextCursor = digitsBeforeCursor === 0 ? 0 : i + 1;
+          break;
+        }
+      }
+      input.setSelectionRange(nextCursor, nextCursor);
+    });
+  }
   async function submit(event: React.FormEvent<HTMLFormElement>, channel: "online" | "whatsapp") {
     event.preventDefault(); if (processing || loading || !quote?.lines.length) return;
     if (quote.lines.some(line => !line.available) || !quote.currency) { setError("Review unavailable items before ordering."); return; }
     const form = event.currentTarget;
     if (!form.reportValidity()) return;
     const fields = Object.fromEntries(new FormData(form).entries());
+    const normalizedPhone = normalizePakistaniPhoneForOrder(typeof fields.phone === "string" ? fields.phone : "");
+    if (!normalizedPhone) {
+      const phoneField = form.elements.namedItem("phone");
+      if (phoneField instanceof HTMLInputElement) {
+        phoneField.setCustomValidity("Enter your Pakistani mobile number in 0313-9313848 format");
+        phoneField.reportValidity();
+      } else {
+        setError("Enter your Pakistani mobile number in 0313-9313848 format.");
+      }
+      return;
+    }
+    fields.phone = normalizedPhone;
     setProcessing(channel); setError("");
     try {
       requestKey.current ??= crypto.randomUUID();
@@ -181,7 +217,190 @@ export default function CheckoutClient() {
       </main>
     );
   }
-  return <main className="checkout"><h1>Checkout</h1>{loading && <p role="status">Loading your cart and current prices…</p>}{error && <p className="checkout-error" role="alert">{error} <button onClick={() => void refresh()}>Retry cart</button></p>}{!loading && quote && !count && <div className="checkout-empty"><h2>Your cart is empty</h2><p>Find something you love to get started.</p><Link href="/products">Shop all products</Link></div>}{quote && count > 0 && <form aria-busy={processing !== null} onSubmit={event => void submit(event, "online")}><div className="checkout-grid"><div className="checkout-main"><section><div className="checkout-section-head"><h2>Your items ({count})</h2><Link href="/products">Continue shopping</Link></div>{quote.lines.map(line => <div className="checkout-line" key={line.variantId}><div className="checkout-line-copy"><Link href={line.slug ? `/products/${line.slug}` : "/products"}><strong>{line.name}</strong></Link><span>{line.variant}</span><small className={line.available ? "checkout-stock" : "checkout-error-text"}>{line.available ? "In stock" : `Unavailable at this quantity`}</small></div><div className="checkout-qty"><button type="button" aria-label={`Decrease ${line.name} quantity`} disabled={processing !== null || loading} onClick={() => update(line.variantId, line.quantity - 1)}>−</button><span>{line.quantity}</span><button type="button" aria-label={`Increase ${line.name} quantity`} disabled={processing !== null || loading || line.quantity >= line.stock} onClick={() => update(line.variantId, line.quantity + 1)}>+</button></div><strong>{money(line.priceMinor * line.quantity)}</strong><button className="checkout-remove" type="button" disabled={processing !== null} onClick={() => update(line.variantId, 0)} aria-label={`Remove ${line.name}`}>Remove</button></div>)}</section><section><h2>Contact information</h2><div className="checkout-fields"><label>Email address <span>*</span><input name="email" type="email" autoComplete="email" maxLength={254} required disabled={processing !== null} /></label><label>Phone number <span>*</span><input name="phone" type="tel" inputMode="tel" autoComplete="tel" minLength={13} maxLength={13} pattern="[+]923[0-9]{9}" placeholder="+923001234567" title="Enter a Pakistani mobile number like +923001234567" required disabled={processing !== null} /></label></div></section><section><h2>Delivery address</h2><div className="checkout-fields"><label className="wide">Full name <span>*</span><input name="fullName" autoComplete="name" maxLength={120} required disabled={processing !== null} /></label><label className="wide">Street address <span>*</span><input name="street" autoComplete="address-line1" maxLength={200} required disabled={processing !== null} /></label><label>City <span>*</span><input name="city" autoComplete="address-level2" maxLength={100} required disabled={processing !== null} /></label><label>Province / Region <span>*</span><select name="province" autoComplete="address-level1" required disabled={processing !== null} defaultValue=""><option value="" disabled>Select province…</option><option value="Punjab">Punjab</option><option value="Sindh">Sindh</option><option value="Khyber Pakhtunkhwa">Khyber Pakhtunkhwa</option><option value="Islamabad Capital Territory">Islamabad Capital Territory</option><option value="Balochistan">Balochistan</option><option value="Azad Kashmir">Azad Kashmir</option><option value="Gilgit-Baltistan">Gilgit-Baltistan</option></select></label><label>Postal code <span>*</span><input name="postalCode" autoComplete="postal-code" maxLength={30} required disabled={processing !== null} /></label><label>Country / Region <span>*</span><input name="country" autoComplete="country-name" maxLength={100} defaultValue="Pakistan" required disabled={processing !== null} /></label><label className="wide">Apartment, floor or other details <input name="address2" autoComplete="address-line2" maxLength={200} disabled={processing !== null} /></label></div></section></div><aside className="checkout-summary"><div className="checkout-section-head"><h2>Order summary</h2><span>{count} items</span></div><p className="checkout-free">Free delivery on every order</p><dl><div><dt>Subtotal</dt><dd>{money(quote.subtotalMinor)}</dd></div>{quote.discountMinor > 0 && <div><dt>Quantity discount</dt><dd>−{money(quote.discountMinor)}</dd></div>}<div><dt>Delivery</dt><dd>Free</dd></div><div className="checkout-total"><dt>Total</dt><dd>{money(quote.totalMinor)}</dd></div></dl>{processing && <div className="checkout-submitting-banner" role="status" aria-live="polite"><LoaderCircle size={16} className="checkout-spin" aria-hidden /><span>Submitting your order… Please wait a moment.</span></div>}<button className="checkout-primary" type="submit" disabled={!!processing || loading || quote.lines.some(line => !line.available) || !quote.currency}>{processing === "online" && <LoaderCircle size={18} className="checkout-spin" aria-hidden />}{processing === "online" ? "PLACING YOUR ORDER…" : "ORDER NOW"}</button><p className="checkout-or">OR</p><button type="button" className="checkout-secondary" disabled={!!processing || loading || quote.lines.some(line => !line.available) || !quote.currency} onClick={event => { const form = event.currentTarget.form; if (form?.reportValidity()) void submit({ preventDefault() {}, currentTarget: form } as React.FormEvent<HTMLFormElement>, "whatsapp"); }}>{processing === "whatsapp" && <LoaderCircle size={18} className="checkout-spin" aria-hidden />}{processing === "whatsapp" ? "SAVING ORDER FOR WHATSAPP…" : "Order on WhatsApp"}</button><p className="checkout-help">Your request is saved before you continue to WhatsApp. Opening chat does not confirm the order.</p></aside></div></form>}</main>;
+  return (
+    <main className="checkout">
+      <h1>Checkout</h1>
+      {loading && <p role="status">Loading your cart and current prices…</p>}
+      {error && (
+        <p className="checkout-error" role="alert">
+          {error} <button onClick={() => void refresh()}>Retry cart</button>
+        </p>
+      )}
+      {!loading && quote && !count && (
+        <div className="checkout-empty">
+          <h2>Your cart is empty</h2>
+          <p>Find something you love to get started.</p>
+          <Link href="/products">Shop all products</Link>
+        </div>
+      )}
+      {quote && count > 0 && (
+        <form aria-busy={processing !== null} onSubmit={event => void submit(event, "online")}>
+          <div className="checkout-grid">
+            <div className="checkout-main">
+              <section>
+                <div className="checkout-section-head">
+                  <h2>Your items ({count})</h2>
+                  <Link href="/products">Continue shopping</Link>
+                </div>
+                {quote.lines.map(line => (
+                  <div className="checkout-line" key={line.variantId}>
+                    <div className="checkout-line-copy">
+                      <Link href={line.slug ? `/products/${line.slug}` : "/products"}>
+                        <strong>{line.name}</strong>
+                      </Link>
+                      <span>{line.variant}</span>
+                      <small className={line.available ? "checkout-stock" : "checkout-error-text"}>
+                        {line.available ? "In stock" : "Unavailable at this quantity"}
+                      </small>
+                    </div>
+                    <div className="checkout-qty">
+                      <button type="button" aria-label={`Decrease ${line.name} quantity`} disabled={processing !== null || loading} onClick={() => update(line.variantId, line.quantity - 1)}>−</button>
+                      <span>{line.quantity}</span>
+                      <button type="button" aria-label={`Increase ${line.name} quantity`} disabled={processing !== null || loading || line.quantity >= line.stock} onClick={() => update(line.variantId, line.quantity + 1)}>+</button>
+                    </div>
+                    <strong>{money(line.priceMinor * line.quantity)}</strong>
+                    <button className="checkout-remove" type="button" disabled={processing !== null} onClick={() => update(line.variantId, 0)} aria-label={`Remove ${line.name}`}>Remove</button>
+                  </div>
+                ))}
+              </section>
+
+              <section>
+                <h2>Contact information</h2>
+                <div className="checkout-fields">
+                  <label>
+                    Email address <span>*</span>
+                    <input name="email" type="email" autoComplete="email" maxLength={254} required disabled={processing !== null} />
+                  </label>
+                  <label>
+                    Phone number <span>*</span>
+                    <div className="checkout-phone-group">
+                      <span className="checkout-phone-code" aria-hidden="true">+92</span>
+                      <input
+                        name="phone"
+                        type="tel"
+                        inputMode="numeric"
+                        autoComplete="tel-national"
+                        value={phoneInput}
+                        onChange={handlePhoneChange}
+                        minLength={12}
+                        maxLength={12}
+                        pattern="03[0-9]{2}-[0-9]{7}"
+                        placeholder="0313-9313848"
+                        title="Enter a Pakistani mobile number like 0313-9313848"
+                        required
+                        disabled={processing !== null}
+                      />
+                    </div>
+                  </label>
+                </div>
+              </section>
+
+              <section>
+                <h2>Delivery address</h2>
+                <div className="checkout-fields">
+                  <label className="wide">
+                    Full name <span>*</span>
+                    <input name="fullName" autoComplete="name" maxLength={120} required disabled={processing !== null} />
+                  </label>
+                  <label className="wide">
+                    Street address <span>*</span>
+                    <input name="street" autoComplete="address-line1" maxLength={200} required disabled={processing !== null} />
+                  </label>
+                  <label>
+                    City <span>*</span>
+                    <input name="city" autoComplete="address-level2" maxLength={100} required disabled={processing !== null} />
+                  </label>
+                  <label>
+                    Province / Region <span>*</span>
+                    <select name="province" autoComplete="address-level1" required disabled={processing !== null} defaultValue="">
+                      <option value="" disabled>Select province…</option>
+                      <option value="Punjab">Punjab</option>
+                      <option value="Sindh">Sindh</option>
+                      <option value="Khyber Pakhtunkhwa">Khyber Pakhtunkhwa</option>
+                      <option value="Islamabad Capital Territory">Islamabad Capital Territory</option>
+                      <option value="Balochistan">Balochistan</option>
+                      <option value="Azad Kashmir">Azad Kashmir</option>
+                      <option value="Gilgit-Baltistan">Gilgit-Baltistan</option>
+                    </select>
+                  </label>
+                  <label>
+                    Postal code <span>*</span>
+                    <input name="postalCode" autoComplete="postal-code" maxLength={30} required disabled={processing !== null} />
+                  </label>
+                  <label>
+                    Country / Region <span>*</span>
+                    <input name="country" autoComplete="country-name" maxLength={100} defaultValue="Pakistan" required disabled={processing !== null} />
+                  </label>
+                  <label className="wide checkout-wide-mobile">
+                    Apartment, floor or other details
+                    <input name="address2" autoComplete="address-line2" maxLength={200} disabled={processing !== null} />
+                  </label>
+                </div>
+              </section>
+            </div>
+
+            <aside className="checkout-summary">
+              <div className="checkout-section-head">
+                <h2>Order summary</h2>
+                <span>{count} items</span>
+              </div>
+              <p className="checkout-free">Free delivery on every order</p>
+              <dl>
+                <div>
+                  <dt>Subtotal</dt>
+                  <dd>{money(quote.subtotalMinor)}</dd>
+                </div>
+                {quote.discountMinor > 0 && (
+                  <div>
+                    <dt>Quantity discount</dt>
+                    <dd>−{money(quote.discountMinor)}</dd>
+                  </div>
+                )}
+                <div>
+                  <dt>Delivery</dt>
+                  <dd>Free</dd>
+                </div>
+                <div className="checkout-total">
+                  <dt>Total</dt>
+                  <dd>{money(quote.totalMinor)}</dd>
+                </div>
+              </dl>
+              <div className="checkout-actions">
+                {processing && (
+                  <div className="checkout-submitting-banner" role="status" aria-live="polite">
+                    <LoaderCircle size={16} className="checkout-spin" aria-hidden />
+                    <span>Submitting your order… Please wait a moment.</span>
+                  </div>
+                )}
+                <button
+                  className="checkout-primary"
+                  type="submit"
+                  disabled={!!processing || loading || quote.lines.some(line => !line.available) || !quote.currency}
+                >
+                  {processing === "online" && <LoaderCircle size={18} className="checkout-spin" aria-hidden />}
+                  {processing === "online" ? "PLACING YOUR ORDER…" : "ORDER NOW"}
+                </button>
+                <p className="checkout-or">OR</p>
+                <button
+                  type="button"
+                  className="checkout-secondary"
+                  disabled={!!processing || loading || quote.lines.some(line => !line.available) || !quote.currency}
+                  onClick={event => {
+                    const form = event.currentTarget.form;
+                    if (form?.reportValidity()) void submit({ preventDefault() {}, currentTarget: form } as React.FormEvent<HTMLFormElement>, "whatsapp");
+                  }}
+                >
+                  {processing === "whatsapp" && <LoaderCircle size={18} className="checkout-spin" aria-hidden />}
+                  {processing === "whatsapp" ? "SAVING ORDER FOR WHATSAPP…" : "Order on WhatsApp"}
+                </button>
+              </div>
+              <p className="checkout-help">Your request is saved before you continue to WhatsApp. Opening chat does not confirm the order.</p>
+            </aside>
+          </div>
+        </form>
+      )}
+    </main>
+  );
 }
 
 
