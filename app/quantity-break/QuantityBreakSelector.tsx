@@ -5,9 +5,9 @@ import { quantityQuote, validBreaks } from "./pricing";
 import { formatMoney } from "../product-hero/utils";
 
 function tierHeadingLabel(minimum: number, lastMinimum: number | undefined): string {
-  if (minimum === 1) return "Buy 1 — Single Pack";
+  if (minimum === 1) return "Buy 1";
   if (minimum === 2) return "Buy 2 — Recommended";
-  if (minimum === 3) return "Buy 3 — Maximum Savings";
+  if (minimum === 3) return "Buy 3";
   return `Buy ${minimum}${minimum === lastMinimum && minimum > 1 ? " or more" : ""}`;
 }
 
@@ -25,7 +25,6 @@ export default function QuantityBreakSelector({
   stock,
   packSize,
   packUnit,
-  freeDelivery,
   onQuantityChange,
 }: {
   breaks?: QuantityBreak[];
@@ -53,10 +52,8 @@ export default function QuantityBreakSelector({
         const label = tierHeadingLabel(tier.minimum, lastMinimum);
         const packCountLabel = `${tier.minimum} ${tier.minimum === 1 ? "pack" : "packs"}`;
         const totalUnits = packSize && packSize > 0 ? tier.minimum * packSize : undefined;
-        const totalUnitsLabel =
-          totalUnits !== undefined ? `${totalUnits} ${pluralizePackUnit(packUnit, totalUnits)}` : undefined;
-        const metaParts = [packCountLabel, totalUnitsLabel, freeDelivery ? "Free delivery" : undefined].filter(Boolean);
-        const savingsText = quote.savingsMinor > 0 ? `Save ${formatMoney(quote.savingsMinor, currency)}` : null;
+        const subLabel =
+          totalUnits !== undefined ? `${totalUnits} ${pluralizePackUnit(packUnit, totalUnits)}` : packCountLabel;
 
         return (
           <label className="quantity-break-card" data-selected={selected ? "true" : "false"} key={tier.minimum}>
@@ -66,17 +63,16 @@ export default function QuantityBreakSelector({
               checked={selected}
               disabled={disabled}
               onChange={() => onQuantityChange(tier.minimum)}
-              aria-label={`${label}${totalUnitsLabel ? `, ${totalUnitsLabel}` : ""}${tier.percentOff ? `, ${tier.percentOff}% OFF` : ""}${savingsText ? `, ${savingsText}` : ""}, ${formatMoney(quote.totalMinor, currency)}${freeDelivery ? ", Free delivery" : ""}${disabled ? ", unavailable for this quantity" : ""}`}
+              aria-label={`${label}, ${subLabel}${tier.percentOff ? `, ${tier.percentOff}% OFF` : ""}, ${formatMoney(quote.totalMinor, currency)}${disabled ? ", unavailable" : ""}`}
             />
             <span className="quantity-break-radio" aria-hidden="true" />
             <span className="quantity-break-middle">
-              <span className="quantity-break-heading">
-                <strong>{label}</strong>
+              <strong className="quantity-break-title">{label}</strong>
+              <span className="quantity-break-meta">
+                <small>{subLabel}</small>
                 {tier.percentOff > 0 && <span className="quantity-break-pill">{tier.percentOff}% OFF</span>}
+                {disabled && <small className="quantity-break-unavailable">Unavailable</small>}
               </span>
-              <small>{metaParts.join(" · ")}</small>
-              {savingsText && <span className="quantity-break-savings">{savingsText}</span>}
-              {disabled && <small>Unavailable for this quantity</small>}
             </span>
             <span className="quantity-break-prices">
               <strong>{formatMoney(quote.totalMinor, currency)}</strong>

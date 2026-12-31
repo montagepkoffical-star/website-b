@@ -50,13 +50,36 @@ export default function ProductOptions({
           });
 
         if (hasPackCards) {
-          const packBaseline = option.values
+          const packVariants = option.values
             .map(value => findVariantForOptionValue(product, option.id, value.id, choices))
-            .filter((variant): variant is ProductVariant => Boolean(variant?.packSize && variant.packSize > 0))
-            .reduce<ProductVariant | undefined>(
-              (smallest, current) => (!smallest || current.packSize! < smallest.packSize! ? current : smallest),
-              undefined,
-            );
+            .filter((variant): variant is ProductVariant => Boolean(variant?.packSize && variant.packSize > 0));
+          const packBaseline = packVariants.reduce<ProductVariant | undefined>(
+            (smallest, current) => (!smallest || current.packSize! < smallest.packSize! ? current : smallest),
+            undefined,
+          );
+          const packComparisonTarget = packBaseline
+            ? packVariants.reduce<ProductVariant | undefined>((largest, current) => {
+                if (current.id === packBaseline.id || current.packSize! <= packBaseline.packSize!) return largest;
+                return !largest || current.packSize! > largest.packSize! ? current : largest;
+              }, undefined)
+            : undefined;
+          const comparisonExtraMinor =
+            packBaseline && packComparisonTarget ? packComparisonTarget.priceMinor - packBaseline.priceMinor : 0;
+          const comparisonRatio =
+            packBaseline?.packSize && packComparisonTarget?.packSize
+              ? packComparisonTarget.packSize / packBaseline.packSize
+              : 0;
+          const comparisonRatioLabel =
+            comparisonRatio > 0
+              ? Number.isInteger(comparisonRatio)
+                ? String(comparisonRatio)
+                : comparisonRatio.toFixed(1)
+              : "";
+          const comparisonUnit = packComparisonTarget?.packUnit || packBaseline?.packUnit || "unit";
+          const comparisonNote =
+            comparisonExtraMinor > 0 && comparisonRatioLabel
+              ? `${comparisonRatioLabel}× ${pluralizeUnit(comparisonUnit)} for ${formatMoney(comparisonExtraMinor, product.currency)} more`
+              : null;
 
           return (
             <fieldset
@@ -65,10 +88,7 @@ export default function ProductOptions({
               aria-describedby={error && !selected ? "selection-error" : undefined}
               data-loading={loading ? "true" : undefined}
             >
-              <legend className="option-label">
-                {option.label}
-                {selected ? <span className="option-selected">: {selected.label}</span> : null}
-              </legend>
+              <legend className="option-label">{option.label}</legend>
               <div className="variant-card-grid">
                 {option.values.map(value => {
                   const variant = findVariantForOptionValue(product, option.id, value.id, choices);
@@ -83,25 +103,6 @@ export default function ProductOptions({
                   const unitLabel = variant?.packUnit || "unit";
                   const perUnitMinor =
                     variant?.packSize && variant.packSize > 0 ? Math.round(variant.priceMinor / variant.packSize) : undefined;
-
-                  let pctLower = 0;
-                  let extraMinor = 0;
-                  let ratioLabel = "";
-                  if (
-                    variant &&
-                    packBaseline &&
-                    variant.id !== packBaseline.id &&
-                    variant.packSize &&
-                    packBaseline.packSize &&
-                    variant.packSize > packBaseline.packSize
-                  ) {
-                    const basePerUnit = packBaseline.priceMinor / packBaseline.packSize;
-                    const currentPerUnit = variant.priceMinor / variant.packSize;
-                    pctLower = basePerUnit > 0 ? Math.round((1 - currentPerUnit / basePerUnit) * 100) : 0;
-                    extraMinor = variant.priceMinor - packBaseline.priceMinor;
-                    const sizeRatio = variant.packSize / packBaseline.packSize;
-                    ratioLabel = Number.isInteger(sizeRatio) ? String(sizeRatio) : sizeRatio.toFixed(1);
-                  }
 
                   return (
                     <label
@@ -121,17 +122,12 @@ export default function ProductOptions({
                         onChange={() => onChoice(option.id, value.id)}
                       />
                       <div className="variant-card-top">
-                        <div className="variant-card-title-group">
-                          <span className="variant-card-radio" aria-hidden="true" />
-                          <span className="variant-card-names">
-                            <strong className="variant-card-title">{variant?.title || value.label}</strong>
-                            {variant?.subtitle && <span className="variant-card-subtitle">{variant.subtitle}</span>}
-                          </span>
-                        </div>
+                        <span className="variant-card-radio" aria-hidden="true" />
                         {variant?.badgeText && <span className="variant-card-badge">{variant.badgeText}</span>}
                       </div>
 
-                      <div className="variant-card-pricing">
+                      <div className="variant-card-body">
+                        <strong className="variant-card-title">{variant?.title || value.label}</strong>
                         {variant && (
                           <div className="variant-card-price-row">
                             <strong className="variant-card-price">{formatMoney(variant.priceMinor, product.currency)}</strong>
@@ -142,30 +138,16 @@ export default function ProductOptions({
                         )}
                         {perUnitMinor !== undefined && (
                           <span className="variant-card-unit">
-                            {formatMoney(perUnitMinor, product.currency)} per {unitLabel}
+                            {formatMoney(perUnitMinor, product.currency)}/{unitLabel}
                           </span>
                         )}
                         {outOfStock && <span className="variant-card-stock">Out of stock</span>}
                       </div>
-
-                      {(pctLower > 0 || extraMinor > 0) && (
-                        <div className="variant-card-savings">
-                          {pctLower > 0 && (
-                            <span>
-                              {pctLower}% lower cost per {unitLabel}
-                            </span>
-                          )}
-                          {extraMinor > 0 && ratioLabel && (
-                            <span>
-                              {ratioLabel}x {pluralizeUnit(unitLabel)} for only {formatMoney(extraMinor, product.currency)} more
-                            </span>
-                          )}
-                        </div>
-                      )}
                     </label>
                   );
                 })}
               </div>
+              {comparisonNote && <p className="variant-comparison">{comparisonNote}</p>}
             </fieldset>
           );
         }

@@ -307,22 +307,21 @@ a { color: inherit; }
 .quantity-break-radio { display: grid; place-items: center; flex: none; width: var(--semantic-size-offer-radio); height: var(--semantic-size-offer-radio); border: var(--semantic-border-offer-radio-width) solid var(--semantic-content-secondary); border-radius: 50%; }
 .quantity-break-radio::after { content: ""; width: var(--semantic-space-tight); height: var(--semantic-space-tight); border-radius: 50%; background: transparent; }
 .quantity-break-middle { display: flex; flex: 1; flex-direction: column; gap: var(--semantic-space-micro); min-width: 0; line-height: var(--semantic-line-offer); }
-.quantity-break-heading { display: flex; align-items: center; flex-wrap: wrap; gap: var(--semantic-space-offer-gap); }
-.quantity-break-heading strong { font-size: var(--semantic-font-label); font-weight: var(--semantic-weight-semibold); }
+.quantity-break-title { font-size: var(--semantic-font-label); font-weight: var(--semantic-weight-semibold); }
+.quantity-break-meta { display: flex; align-items: center; flex-wrap: wrap; gap: var(--semantic-space-offer-gap); }
 .quantity-break-middle small, .quantity-break-prices s { color: var(--semantic-content-secondary); font-size: var(--semantic-font-small); }
-.quantity-break-savings { color: var(--semantic-content-green); font-size: var(--semantic-font-micro); font-weight: var(--semantic-weight-semibold); }
-.quantity-break-pill { padding: var(--semantic-space-micro) var(--semantic-space-tight); border-radius: var(--semantic-radius-button); background: var(--semantic-surface-accent); color: var(--semantic-content-primary); font-size: var(--semantic-font-micro); font-weight: var(--semantic-weight-semibold); white-space: nowrap; }
+.quantity-break-unavailable { font-weight: var(--semantic-weight-medium); }
+.quantity-break-pill { padding: var(--semantic-space-micro) var(--semantic-space-tight); border-radius: var(--semantic-radius-pill); background: var(--semantic-surface-accent); color: var(--semantic-content-primary); font-size: var(--semantic-font-micro); font-weight: var(--semantic-weight-semibold); line-height: 1; white-space: nowrap; }
 .quantity-break-prices { display: flex; flex: none; flex-direction: column; align-items: flex-end; font-variant-numeric: tabular-nums; line-height: var(--semantic-line-offer); text-align: right; }
 .quantity-break-prices strong { font-size: var(--semantic-font-offer-total); }
 .quantity-break-card[data-selected="true"] { border-color: var(--semantic-border-selected); background: var(--semantic-surface-inverse); color: var(--semantic-content-inverse); }
 .quantity-break-card[data-selected="true"] .quantity-break-radio { border-color: var(--semantic-content-inverse); }
 .quantity-break-card[data-selected="true"] .quantity-break-radio::after { background: var(--semantic-content-inverse); }
 .quantity-break-card[data-selected="true"] .quantity-break-middle small, .quantity-break-card[data-selected="true"] .quantity-break-prices s { color: var(--semantic-content-offer-secondary-dark); }
-.quantity-break-card[data-selected="true"] .quantity-break-savings { color: var(--semantic-surface-accent); }
 .quantity-break-card:has(input:focus-visible) { outline: var(--semantic-border-offer-radio-width) solid var(--semantic-border-focus); outline-offset: var(--semantic-border-offer-focus-offset); }
 .quantity-break-card:has(input:disabled) { border-color: var(--semantic-border-default); background: var(--semantic-surface-control); color: var(--semantic-content-secondary); cursor: not-allowed; }
 .quantity-break-card:has(input:disabled) .quantity-break-radio { border-color: var(--semantic-content-muted); }
-@media (hover: hover) and (pointer: fine) { .quantity-break-card:not([data-selected="true"]):not(:has(input:disabled)):hover { background: var(--semantic-surface-offer-hover); color: var(--semantic-content-inverse); border-color: var(--semantic-surface-offer-hover); } .quantity-break-card:not([data-selected="true"]):not(:has(input:disabled)):hover .quantity-break-middle small, .quantity-break-card:not([data-selected="true"]):not(:has(input:disabled)):hover .quantity-break-prices s { color: var(--semantic-content-offer-secondary-dark); } .quantity-break-card:not([data-selected="true"]):not(:has(input:disabled)):hover .quantity-break-savings { color: var(--semantic-surface-accent); } .quantity-break-card:not([data-selected="true"]):not(:has(input:disabled)):hover .quantity-break-radio { border-color: var(--semantic-content-inverse); } }
+@media (hover: hover) and (pointer: fine) { .quantity-break-card:not([data-selected="true"]):not(:has(input:disabled)):hover { background: var(--semantic-surface-offer-hover); color: var(--semantic-content-inverse); border-color: var(--semantic-surface-offer-hover); } .quantity-break-card:not([data-selected="true"]):not(:has(input:disabled)):hover .quantity-break-middle small, .quantity-break-card:not([data-selected="true"]):not(:has(input:disabled)):hover .quantity-break-prices s { color: var(--semantic-content-offer-secondary-dark); } .quantity-break-card:not([data-selected="true"]):not(:has(input:disabled)):hover .quantity-break-radio { border-color: var(--semantic-content-inverse); } }
 .quantity-break-card:not(:has(input:disabled)):active { background: var(--semantic-surface-inverse); color: var(--semantic-content-inverse); }
 .compare-price, .price-help { color: var(--semantic-content-muted); }
 .discount { padding: var(--semantic-space-tight) var(--semantic-space-inline); border-radius: 9999px; background: var(--semantic-surface-accent); font-size: var(--semantic-font-small); font-weight: var(--semantic-weight-semibold); text-transform: uppercase; }
@@ -354,26 +353,24 @@ a { color: inherit; }
 .option-label { margin-bottom: var(--semantic-space-label); font-size: var(--semantic-font-label); font-weight: var(--semantic-weight-semibold); }
 .option-selected { font-weight: var(--semantic-weight-regular); }
 .variant-card-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--semantic-space-label); }
-.variant-card { position: relative; display: flex; flex-direction: column; justify-content: space-between; gap: var(--semantic-space-tight); min-width: 0; padding: var(--semantic-space-inline); border: var(--semantic-border-offer-width) solid var(--semantic-border-default); border-radius: var(--semantic-radius-offer-card); background: var(--semantic-surface-page); color: var(--semantic-content-primary); cursor: pointer; transition: background var(--semantic-duration-interaction) var(--semantic-easing-interaction), border-color var(--semantic-duration-interaction) var(--semantic-easing-interaction), box-shadow var(--semantic-duration-interaction) var(--semantic-easing-interaction), transform var(--semantic-duration-interaction) var(--semantic-easing-interaction); }
+.variant-card { position: relative; display: flex; flex-direction: column; justify-content: flex-start; gap: var(--semantic-space-label); min-width: 0; padding: var(--semantic-space-inline); border: var(--semantic-border-offer-width) solid var(--semantic-border-default); border-radius: var(--semantic-radius-offer-card); background: var(--semantic-surface-page); color: var(--semantic-content-primary); cursor: pointer; transition: background var(--semantic-duration-interaction) var(--semantic-easing-interaction), border-color var(--semantic-duration-interaction) var(--semantic-easing-interaction), box-shadow var(--semantic-duration-interaction) var(--semantic-easing-interaction), transform var(--semantic-duration-interaction) var(--semantic-easing-interaction); }
 .variant-card input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: inherit; }
-.variant-card-top { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--semantic-space-tight); }
-.variant-card-title-group { display: flex; align-items: flex-start; gap: var(--semantic-space-tight); min-width: 0; }
-.variant-card-radio { display: grid; place-items: center; flex: none; margin-top: var(--semantic-space-micro); width: var(--semantic-size-offer-radio); height: var(--semantic-size-offer-radio); border: var(--semantic-border-offer-radio-width) solid var(--semantic-content-secondary); border-radius: 50%; }
+.variant-card-top { display: flex; align-items: center; justify-content: space-between; gap: var(--semantic-space-tight); min-height: var(--semantic-space-group); }
+.variant-card-radio { display: grid; place-items: center; flex: none; width: var(--semantic-size-offer-radio); height: var(--semantic-size-offer-radio); border: var(--semantic-border-offer-radio-width) solid var(--semantic-content-secondary); border-radius: 50%; }
 .variant-card-radio::after { content: ""; width: var(--semantic-space-tight); height: var(--semantic-space-tight); border-radius: 50%; background: transparent; }
-.variant-card-names { display: flex; flex-direction: column; gap: var(--semantic-space-micro); min-width: 0; }
-.variant-card-title { font-size: var(--semantic-font-label); font-weight: var(--semantic-weight-semibold); line-height: var(--semantic-line-offer); }
-.variant-card-subtitle { color: var(--semantic-content-secondary); font-size: var(--semantic-font-small); line-height: var(--semantic-line-offer); }
-.variant-card-badge { flex: none; padding: var(--semantic-space-micro) var(--semantic-space-tight); border-radius: var(--semantic-radius-pill); background: var(--semantic-surface-accent); color: var(--semantic-content-primary); font-size: var(--semantic-font-micro); font-weight: var(--semantic-weight-semibold); white-space: nowrap; }
-.variant-card-pricing { display: flex; flex-direction: column; gap: var(--semantic-space-micro); font-variant-numeric: tabular-nums; }
+.variant-card-badge { flex: none; padding: var(--semantic-space-micro) var(--semantic-space-tight); border-radius: var(--semantic-radius-pill); background: var(--semantic-surface-accent); color: var(--semantic-content-primary); font-size: var(--semantic-font-micro); font-weight: var(--semantic-weight-semibold); line-height: 1; white-space: nowrap; }
+.variant-card-body { display: flex; flex-direction: column; gap: var(--semantic-space-micro); font-variant-numeric: tabular-nums; }
+.variant-card-title { font-size: var(--semantic-font-label); font-weight: var(--semantic-weight-medium); line-height: var(--semantic-line-offer); }
 .variant-card-price-row { display: flex; align-items: baseline; flex-wrap: wrap; gap: var(--semantic-space-tight); }
-.variant-card-price { font-size: var(--semantic-font-card-price); font-weight: var(--semantic-weight-semibold); line-height: var(--semantic-line-title); }
+.variant-card-price { font-size: var(--semantic-font-card-price); font-weight: var(--semantic-weight-bold); line-height: var(--semantic-line-title); }
 .variant-card-compare { color: var(--semantic-content-muted); font-size: var(--semantic-font-small); }
 .variant-card-unit { color: var(--semantic-content-secondary); font-size: var(--semantic-font-micro); font-weight: var(--semantic-weight-medium); }
-.variant-card-savings { display: flex; flex-direction: column; gap: var(--semantic-space-micro); padding-top: var(--semantic-space-micro); border-top: 1px solid var(--semantic-border-default); color: var(--semantic-content-green); font-size: var(--semantic-font-micro); font-weight: var(--semantic-weight-semibold); line-height: var(--semantic-line-offer); }
 .variant-card-stock { color: var(--semantic-content-error); font-size: var(--semantic-font-micro); font-weight: var(--semantic-weight-semibold); }
+.variant-comparison { margin: var(--semantic-space-tight) 0 0; color: var(--semantic-content-green); font-size: var(--semantic-font-small); font-weight: var(--semantic-weight-medium); line-height: var(--semantic-line-offer); }
 .variant-card[data-selected="true"] { border-color: var(--semantic-border-selected); background: var(--semantic-surface-variant-selected); box-shadow: inset 0 0 0 var(--semantic-border-offer-width) var(--semantic-border-selected); }
-.variant-card[data-selected="true"] .variant-card-radio { border-color: var(--semantic-border-selected); }
-.variant-card[data-selected="true"] .variant-card-radio::after { background: var(--semantic-border-selected); }
+.variant-card[data-selected="true"] .variant-card-radio { border-color: var(--semantic-content-accent-dark); }
+.variant-card[data-selected="true"] .variant-card-radio::after { background: var(--semantic-content-accent-dark); }
+.variant-card[data-selected="true"] .variant-card-unit { color: var(--semantic-content-green); font-weight: var(--semantic-weight-semibold); }
 .variant-card[data-selected="false"] { background: var(--semantic-surface-page); }
 @media (hover: hover) and (pointer: fine) {
   .variant-card[data-selected="false"]:not(:has(input:disabled)):not([data-loading="true"]):hover { background: var(--semantic-surface-variant-hover); border-color: var(--semantic-border-selected); }
