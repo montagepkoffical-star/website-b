@@ -28,13 +28,13 @@ export default async function AdminOrderDetailPage({
     supabase
       .from("orders")
       .select(
-        "id, order_number, channel, status, customer_name, customer_email, customer_phone, address_line1, address_line2, city, province, postal_code, country, currency, subtotal_minor, discount_minor, total_minor, created_at, confirmed_at, status_updated_at, meta_context",
+        "id, order_number, channel, status, customer_name, customer_email, customer_phone, address_line1, address_line2, city, province, postal_code, country, currency, subtotal_minor, discount_minor, shipping_minor, total_minor, created_at, confirmed_at, status_updated_at, meta_context",
       )
       .eq("id", id)
       .maybeSingle(),
     supabase
       .from("order_items")
-      .select("id, product_name, variant_title, quantity, base_unit_minor, charged_unit_minor, line_total_minor")
+      .select("id, product_name, variant_title, variant_sku, quantity, base_unit_minor, charged_unit_minor, line_total_minor")
       .eq("order_id", id),
     supabase
       .from("order_tracking_events")
@@ -110,8 +110,12 @@ export default async function AdminOrderDetailPage({
                   <tr key={item.id}>
                     <td>
                       <div style={{ fontWeight: 500 }}>{item.product_name}</div>
-                      {item.variant_title && (
-                        <small style={{ color: "var(--admin-muted-fg)" }}>{item.variant_title}</small>
+                      {(item.variant_title || item.variant_sku) && (
+                        <small style={{ color: "var(--admin-muted-fg)" }}>
+                          {[item.variant_title, item.variant_sku ? `SKU: ${item.variant_sku}` : null]
+                            .filter(Boolean)
+                            .join(" · ")}
+                        </small>
                       )}
                     </td>
                     <td className="admin-num admin-tabular">{item.quantity}</td>
@@ -140,7 +144,11 @@ export default async function AdminOrderDetailPage({
             )}
             <div>
               <dt>Delivery</dt>
-              <dd>Free</dd>
+              <dd className="admin-tabular">
+                {(order.shipping_minor ?? 0) === 0
+                  ? "Free"
+                  : formatAdminMoney(order.shipping_minor ?? 0, order.currency)}
+              </dd>
             </div>
             <div style={{ fontSize: 16 }}>
               <dt style={{ color: "var(--admin-fg)", fontWeight: 600 }}>Total</dt>

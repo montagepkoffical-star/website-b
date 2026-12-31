@@ -13,12 +13,20 @@ export function validBreaks(value: readonly QuantityBreak[] | undefined): Quanti
   return sorted;
 }
 
-export function quantityQuote(baseMinor: number, quantity: number, breaks: readonly QuantityBreak[] | undefined) {
+export function quantityQuote(baseMinor: number, quantity: number, breaks: readonly QuantityBreak[] | undefined, currency?: string) {
   const tiers = validBreaks(breaks);
   if (!Number.isSafeInteger(baseMinor) || baseMinor < 0 || !Number.isInteger(quantity) || quantity < 1 || !tiers.length) return null;
   const tier = [...tiers].reverse().find(item => quantity >= item.minimum)!;
-  // Round the discounted unit once to minor units, then multiply by quantity.
-  const unitMinor = Math.round(baseMinor * (100 - tier.percentOff) / 100);
-  const totalMinor = unitMinor * quantity;
+  let totalMinor: number;
+  let unitMinor: number;
+  if (currency === "PKR" && tier.percentOff > 0) {
+    // Round PKR bundle totals to the nearest whole rupee (100 minor units).
+    totalMinor = Math.round(baseMinor * quantity * (100 - tier.percentOff) / 10000) * 100;
+    unitMinor = Math.round(totalMinor / quantity);
+  } else {
+    // Round the discounted unit once to minor units, then multiply by quantity.
+    unitMinor = Math.round(baseMinor * (100 - tier.percentOff) / 100);
+    totalMinor = unitMinor * quantity;
+  }
   return Number.isSafeInteger(totalMinor) ? { tier, unitMinor, totalMinor, regularMinor: baseMinor * quantity, savingsMinor: baseMinor * quantity - totalMinor } : null;
 }

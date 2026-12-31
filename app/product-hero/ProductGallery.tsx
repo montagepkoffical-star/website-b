@@ -5,8 +5,8 @@ import { ChevronLeft, ChevronRight, Heart, Play, ZoomIn, X } from "lucide-react"
 import { useRef, useState, useSyncExternalStore } from "react";
 import type { ProductMedia } from "./types";
 
-export default function ProductGallery({ media, name, productId }: { media: ProductMedia[]; name: string; productId: string }) {
-  const [index, setIndex] = useState(0);
+export default function ProductGallery({ media, name, productId, activeVariantId }: { media: ProductMedia[]; name: string; productId: string; activeVariantId?: string }) {
+  const [selection, setSelection] = useState<{ variantId?: string; index: number }>({ variantId: activeVariantId, index: 0 });
   const [broken, setBroken] = useState<string[]>([]);
   const [loaded, setLoaded] = useState<string[]>([]);
   const saved = useSyncExternalStore(callback => {
@@ -16,16 +16,20 @@ export default function ProductGallery({ media, name, productId }: { media: Prod
   }, () => localStorage.getItem(`wishlist:${productId}`) === "1", () => false);
   const dialog = useRef<HTMLDialogElement>(null);
   const startX = useRef<number | null>(null);
-  const currentIndex = Math.min(index, Math.max(0, media.length - 1));
+  const defaultIndex = activeVariantId
+    ? Math.max(0, media.findIndex(item => item.variantId === activeVariantId && item.isPrimary))
+    : 0;
+  const rawIndex = selection.variantId === activeVariantId ? selection.index : defaultIndex;
+  const currentIndex = Math.min(rawIndex, Math.max(0, media.length - 1));
   const active = media[currentIndex];
-  const previous = () => setIndex(value => Math.max(0, value - 1));
-  const next = () => setIndex(value => Math.min(media.length - 1, value + 1));
+  const previous = () => setSelection({ variantId: activeVariantId, index: Math.max(0, currentIndex - 1) });
+  const next = () => setSelection({ variantId: activeVariantId, index: Math.min(media.length - 1, currentIndex + 1) });
   const image = active?.mediaType === "video"
     ? <video key={active.id} className="gallery-video" src={active.src} poster={active.poster} controls autoPlay muted playsInline loop preload="metadata" aria-label={active.alt}>Your browser does not support video playback.</video>
     : active && !broken.includes(active.id)
     ? <>
         {!loaded.includes(active.id) && <div className="gallery-loading" aria-hidden="true" />}
-        <Image key={active.id} src={active.src} alt={active.alt} fill sizes="(min-width: 1024px) 58vw, 100vw" className={`gallery-image${loaded.includes(active.id) ? "" : " gallery-image-pending"}`} loading="lazy" fetchPriority="low" decoding="async" onLoad={() => setLoaded(values => values.includes(active.id) ? values : [...values, active.id])} onError={() => setBroken(values => [...values, active.id])} />
+        <Image key={active.id} src={active.src} alt={active.alt} fill sizes="(min-width: 1024px) 58vw, 100vw" className={`gallery-image${loaded.includes(active.id) ? "" : " gallery-image-pending"}`} loading={currentIndex === 0 ? "eager" : "lazy"} fetchPriority={currentIndex === 0 ? "high" : "low"} decoding="async" onLoad={() => setLoaded(values => values.includes(active.id) ? values : [...values, active.id])} onError={() => setBroken(values => [...values, active.id])} />
       </>
     : <div className="gallery-empty" role="img" aria-label="Product image unavailable"><span>Product image unavailable</span><small>Original product media has not been supplied.</small></div>;
   return <div className="gallery">
@@ -37,7 +41,7 @@ export default function ProductGallery({ media, name, productId }: { media: Prod
       {active && active.mediaType !== "video" && <button className="icon-button gallery-zoom" aria-label="Zoom product image" onClick={() => dialog.current?.showModal()}><ZoomIn aria-hidden /></button>}
       {media.length > 1 && <div className="gallery-navigation"><span className="gallery-count">{String(currentIndex + 1).padStart(2, "0")} / {String(media.length).padStart(2, "0")}</span><button className="icon-button gallery-arrow" aria-label="Previous image" disabled={currentIndex === 0} onClick={previous}><ChevronLeft aria-hidden /></button><button className="icon-button gallery-arrow" aria-label="Next image" disabled={currentIndex === media.length - 1} onClick={next}><ChevronRight aria-hidden /></button></div>}
     </div>
-    {media.length > 1 && <div className="gallery-thumbs" aria-label="Product media">{media.map((item, i) => <button key={item.id} className="gallery-thumb" aria-label={`Show ${item.mediaType === "video" ? "video" : "image"} ${i + 1}: ${item.alt}`} aria-current={currentIndex === i ? "true" : undefined} onClick={() => setIndex(i)}>{item.mediaType === "video" ? <Play aria-hidden /> : <Image src={item.src} alt="" fill sizes="96px" className="gallery-image" onError={() => setBroken(values => [...values, item.id])} />}</button>)}</div>}
-    <dialog ref={dialog} className="zoom-dialog" aria-label={`Enlarged image of ${name}`} onKeyDown={event => { if (event.key === "ArrowLeft") previous(); if (event.key === "ArrowRight") next(); }}><button className="icon-button zoom-close" aria-label="Close enlarged image" onClick={() => dialog.current?.close()}><X aria-hidden /></button><div className="zoom-media">{image}</div>{media.length > 1 && <div className="zoom-controls"><button className="icon-button" aria-label="Previous image" disabled={index === 0} onClick={previous}><ChevronLeft aria-hidden /></button><span>{index + 1} / {media.length}</span><button className="icon-button" aria-label="Next image" disabled={index === media.length - 1} onClick={next}><ChevronRight aria-hidden /></button></div>}</dialog>
+    {media.length > 1 && <div className="gallery-thumbs" aria-label="Product media">{media.map((item, i) => <button key={item.id} className="gallery-thumb" aria-label={`Show ${item.mediaType === "video" ? "video" : "image"} ${i + 1}: ${item.alt}`} aria-current={currentIndex === i ? "true" : undefined} onClick={() => setSelection({ variantId: activeVariantId, index: i })}>{item.mediaType === "video" ? <Play aria-hidden /> : <Image src={item.src} alt="" fill sizes="96px" className="gallery-image" onError={() => setBroken(values => [...values, item.id])} />}</button>)}</div>}
+    <dialog ref={dialog} className="zoom-dialog" aria-label={`Enlarged image of ${name}`} onKeyDown={event => { if (event.key === "ArrowLeft") previous(); if (event.key === "ArrowRight") next(); }}><button className="icon-button zoom-close" aria-label="Close enlarged image" onClick={() => dialog.current?.close()}><X aria-hidden /></button><div className="zoom-media">{image}</div>{media.length > 1 && <div className="zoom-controls"><button className="icon-button" aria-label="Previous image" disabled={currentIndex === 0} onClick={previous}><ChevronLeft aria-hidden /></button><span>{currentIndex + 1} / {media.length}</span><button className="icon-button" aria-label="Next image" disabled={currentIndex === media.length - 1} onClick={next}><ChevronRight aria-hidden /></button></div>}</dialog>
   </div>;
 }

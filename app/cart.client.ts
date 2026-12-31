@@ -37,10 +37,24 @@ export function isAdding(variantId: string) { return pending.has(variantId); }
 export function useAdding(variantId?: string) {
   return useSyncExternalStore(subscribe, () => !!variantId && pending.has(variantId), () => false);
 }
-export async function addLocalCartUnit(variantId: string, displayedPriceMinor: number) {
-  return addLocalCartQuantity(variantId, 1, displayedPriceMinor);
+export type AddToCartTracking = {
+  currency?: string;
+  valueMinor?: number;
+};
+
+export async function addLocalCartUnit(
+  variantId: string,
+  displayedPriceMinor: number,
+  tracking?: AddToCartTracking,
+) {
+  return addLocalCartQuantity(variantId, 1, displayedPriceMinor, tracking);
 }
-export async function addLocalCartQuantity(variantId: string, quantity: number, displayedPriceMinor: number) {
+export async function addLocalCartQuantity(
+  variantId: string,
+  quantity: number,
+  displayedPriceMinor: number,
+  tracking?: AddToCartTracking,
+) {
   if (pending.has(variantId)) return { kind: "busy" as const };
   pending.add(variantId);
   notify();
@@ -51,8 +65,23 @@ export async function addLocalCartQuantity(variantId: string, quantity: number, 
     if (!response.ok || !result.ok) return { kind: "error" as const, code: result.code, message: result.message || "Couldn't add item. Please try again." };
     const next = { ...readCart(), [variantId]: cartQuantity(variantId) + quantity };
     localStorage.setItem(key, JSON.stringify(next));
-    window.fbq?.("track", "AddToCart", { content_ids: [variantId], content_type: "product",
-      contents: [{ id: variantId, quantity }] });
+    const itemPrice =
+      tracking?.valueMinor !== undefined
+        ? Number((tracking.valueMinor / quantity / 100).toFixed(2))
+        : undefined;
+    window.fbq?.("track", "AddToCart", {
+      content_ids: [variantId],
+      content_type: "product",
+      contents: [
+        {
+          id: variantId,
+          quantity,
+          ...(itemPrice !== undefined ? { item_price: itemPrice } : {}),
+        },
+      ],
+      ...(tracking?.currency ? { currency: tracking.currency } : {}),
+      ...(tracking?.valueMinor !== undefined ? { value: tracking.valueMinor / 100 } : {}),
+    });
     notify();
     return { kind: "success" as const, quantity: next[variantId] };
   } catch {

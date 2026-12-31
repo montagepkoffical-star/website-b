@@ -35,3 +35,21 @@ test("cart fixture keeps gross subtotal and discount separate", () => {
   assert.equal(gross - discount, 6099);
   assert.equal(teal.totalMinor + pink.totalMinor, 6099);
 });
+
+test("PKR bundle quotes round discounted totals to whole rupees", () => {
+  const cases = [
+    [74900, 1, 74900, 0],
+    [74900, 2, 134800, 15000],
+    [74900, 3, 191000, 33700],
+    [89900, 1, 89900, 0],
+    [89900, 2, 161800, 18000],
+    [89900, 3, 229200, 40500],
+  ];
+  for (const [baseMinor, quantity, totalMinor, savingsMinor] of cases) {
+    const quote = quantityQuote(baseMinor, quantity, STORE_QUANTITY_BREAKS, "PKR");
+    assert.ok(quote);
+    assert.equal(quote.totalMinor, totalMinor);
+    assert.equal(quote.savingsMinor, savingsMinor);
+    assert.equal(quote.regularMinor - quote.totalMinor, savingsMinor);
+  }
+});

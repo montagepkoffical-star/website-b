@@ -15,12 +15,50 @@ import {
 import { formatMoney } from "../product-hero/utils";
 import "./cart.css";
 
-type CartLine = { variantId: string; quantity: number; name: string; slug: string; variant: string; currency: string; priceMinor: number; basePriceMinor: number; lineTotalMinor: number; discountMinor: number; discountPercent: number; nextTier: { additional: number; percentOff: number } | null; image: { src: string; alt: string; width: number; height: number } | null; stock: number; available: boolean };
-type Quote = { lines: CartLine[]; subtotalMinor: number; discountMinor: number; totalMinor: number; currency: string | null };
+type CartLine = {
+  productId?: string;
+  variantId: string;
+  quantity: number;
+  sku?: string;
+  name: string;
+  slug: string;
+  variant: string;
+  variantSubtitle?: string | null;
+  packSize?: number | null;
+  packUnit?: string | null;
+  totalUnits?: number | null;
+  freeDelivery?: boolean;
+  currency: string;
+  priceMinor: number;
+  basePriceMinor: number;
+  lineTotalMinor: number;
+  discountMinor: number;
+  discountPercent: number;
+  nextTier: { additional: number; percentOff: number } | null;
+  image: { src: string; alt: string; width: number; height: number } | null;
+  stock: number;
+  available: boolean;
+};
+type Quote = {
+  lines: CartLine[];
+  subtotalMinor: number;
+  discountMinor: number;
+  shippingMinor?: number;
+  freeDelivery?: boolean;
+  totalMinor: number;
+  currency: string | null;
+};
 type Removed = { variantId: string; quantity: number; name: string };
+function formatTotalUnits(line: Pick<CartLine, "totalUnits" | "packSize" | "packUnit" | "quantity">): string | null {
+  const total = line.totalUnits ?? (line.packSize && line.packSize > 0 ? line.packSize * line.quantity : null);
+  if (!total || total <= 0) return null;
+  const rawUnit = line.packUnit?.trim() || "unit";
+  const unit = total === 1 ? rawUnit : rawUnit.endsWith("s") ? rawUnit : `${rawUnit}s`;
+  return `${total} ${unit}`;
+}
 async function getQuote(raw: string, signal?: AbortSignal): Promise<Quote> {
   const lines = linesFor(raw);
-  if (!lines.length) return { lines: [], subtotalMinor: 0, discountMinor: 0, totalMinor: 0, currency: null };
+  if (!lines.length) return { lines: [], subtotalMinor: 0, discountMinor: 0, shippingMinor: 0, freeDelivery: false, totalMinor: 0, currency: null };
   const response = await fetch("/api/checkout/quote", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ lines }), cache: "no-store", signal });
   const data = await response.json() as Quote & { message?: string };
   if (!response.ok) throw new Error(data.message || "Could not load your cart.");
@@ -97,26 +135,33 @@ export default function CartClient() {
     try {
       const fresh = await getQuote(readClientCartRaw());
       if (!fresh.lines.length || fresh.lines.some(line => !line.available) || !fresh.currency) { setQuote(fresh); throw new Error("Review unavailable items before checkout."); }
-      if (fresh.totalMinor !== quote.totalMinor || fresh.discountMinor !== quote.discountMinor) { setQuote(fresh); throw new Error("Your cart total changed. Review the updated prices before checkout."); }
+      if (fresh.totalMinor !== quote.totalMinor || fresh.discountMinor !== quote.discountMinor || (fresh.shippingMinor ?? 0) !== (quote.shippingMinor ?? 0)) { setQuote(fresh); throw new Error("Your cart total changed. Review the updated prices before checkout."); }
       router.push("/checkout");
     } catch (cause) { setError(cause instanceof Error ? cause.message : "Could not validate checkout. Try again."); setCheckingOut(false); }
   };
   const count = quote?.lines.reduce((sum, line) => sum + line.quantity, 0) || 0;
   const money = (minor: number) => quote?.currency ? formatMoney(minor, quote.currency) : "—";
+  const shippingMinor = quote?.shippingMinor ?? 0;
+  const allFreeDelivery = quote?.freeDelivery ?? (shippingMinor === 0 && !!quote?.lines.length && quote.lines.every(line => line.freeDelivery !== false));
+  const hasFreeDeliveryLine = quote?.lines.some(line => line.freeDelivery === true) ?? false;
   const canCheckout = !!quote?.currency && count > 0 && !loading && !error && !pendingId && !checkingOut && quote.lines.every(line => line.available);
   return <main className={`cart-page${showSticky && count ? " cart-has-sticky" : ""}`}>
     <div className="cart-heading"><div><h1>Your cart</h1><p>{loading && !quote ? "Loading your cart…" : `${count} item${count === 1 ? "" : "s"} in your cart`}</p></div>{count > 0 && <Link href="/products" className="cart-top-link">Continue shopping <ArrowRight aria-hidden /></Link>}</div>
     {loading && !quote && <div className="cart-skeleton" role="status">Loading your cart and current prices…</div>}
     {error && <p className="cart-error" role="alert">{error} <button type="button" onClick={() => setRetry(value => value + 1)}>Retry</button></p>}
-    {!loading && quote && count === 0 && <div className="cart-empty"><span className="cart-empty-icon"><ShoppingBag aria-hidden /></span><h2>Your cart is empty</h2><p>Discover something you love and add it to your cart.</p><Link href="/products" className="cart-button cart-primary">EXPLORE PRODUCTS <ArrowRight aria-hidden /></Link><small><Truck aria-hidden /> Free delivery on every order</small></div>}
-    {quote && count > 0 && <div className="cart-grid"><div className="cart-items"><div className="cart-list-head"><span>PRODUCT</span><span>TOTAL</span></div><ul>{quote.lines.map(line => <li className="cart-row" key={line.variantId}>
+    {!loading && quote && count === 0 && <div className="cart-empty"><span className="cart-empty-icon"><ShoppingBag aria-hidden /></span><h2>Your cart is empty</h2><p>Discover something you love and add it to your cart.</p><Link href="/products" className="cart-button cart-primary">EXPLORE PRODUCTS <ArrowRight aria-hidden /></Link><small><Truck aria-hidden /> Free delivery on eligible orders</small></div>}
+    {quote && count > 0 && <div className="cart-grid"><div className="cart-items"><div className="cart-list-head"><span>PRODUCT</span><span>TOTAL</span></div><ul>{quote.lines.map(line => {
+      const variantLabel = [line.variant, line.variantSubtitle].filter(Boolean).join(" · ");
+      const unitsText = formatTotalUnits(line);
+      return <li className="cart-row" key={line.variantId}>
       <div className="cart-thumb">{line.image ? <Image src={line.image.src} alt={line.image.alt} fill sizes="(max-width: 600px) 96px, 124px" /> : <ShoppingBag aria-hidden />}</div>
-      <div className="cart-row-info"><Link className="cart-product-title" href={line.slug ? `/products/${line.slug}` : "/products"}>{line.name}</Link><span className="cart-variant">{line.variant}</span><span className={line.available ? "cart-stock" : "cart-stock cart-stock-error"}>{line.available ? "In stock" : line.stock > 0 ? `Only ${line.stock} available` : "Unavailable"}</span><div className="cart-mobile-price"><strong>{money(line.lineTotalMinor)}</strong>{line.discountMinor > 0 && <del>{money(line.basePriceMinor * line.quantity)}</del>}<small>{money(line.priceMinor)} each</small></div>{line.discountMinor > 0 && <span className="cart-saving">SAVE {line.discountPercent}%</span>}
+      <div className="cart-row-info"><Link className="cart-product-title" href={line.slug ? `/products/${line.slug}` : "/products"}>{line.name}</Link>{variantLabel && <span className="cart-variant">{variantLabel}</span>}{(unitsText || line.sku || line.freeDelivery) && <div className="cart-line-meta">{unitsText && <span>{unitsText}</span>}{line.sku && <span>SKU: {line.sku}</span>}{line.freeDelivery && <span className="cart-line-delivery">Free delivery</span>}</div>}<span className={line.available ? "cart-stock" : "cart-stock cart-stock-error"}>{line.available ? "In stock" : line.stock > 0 ? `Only ${line.stock} available` : "Unavailable"}</span><div className="cart-mobile-price"><strong>{money(line.lineTotalMinor)}</strong>{line.discountMinor > 0 && <del>{money(line.basePriceMinor * line.quantity)}</del>}<small>{money(line.priceMinor)} each</small></div>{line.discountMinor > 0 && <span className="cart-saving">SAVE {line.discountPercent}%</span>}
         <div className="cart-row-actions"><div className="cart-quantity"><button type="button" aria-label={`Decrease ${line.name} quantity`} disabled={!!pendingId || checkingOut || line.quantity <= 1} onClick={() => void changeQuantity(line.variantId, line.quantity - 1)}><Minus aria-hidden /></button><span aria-label={`Quantity ${line.quantity}`}>{pendingId === line.variantId ? "…" : line.quantity}</span><button type="button" aria-label={`Increase ${line.name} quantity`} disabled={!!pendingId || checkingOut || line.quantity >= line.stock} onClick={() => void changeQuantity(line.variantId, line.quantity + 1)}><Plus aria-hidden /></button></div><button type="button" className="cart-remove" aria-label={`Remove ${line.name}`} disabled={!!pendingId || checkingOut} onClick={() => void changeQuantity(line.variantId, 0, true)}><Trash2 aria-hidden /><span>Remove</span></button></div>
         {line.nextTier && <p className="cart-next-tier"><Tag aria-hidden /> Add {line.nextTier.additional} more to save {line.nextTier.percentOff}%.</p>}
       </div><div className="cart-desktop-price"><strong>{money(line.lineTotalMinor)}</strong>{line.discountMinor > 0 && <del>{money(line.basePriceMinor * line.quantity)}</del>}<small>{money(line.priceMinor)} each</small></div>
-    </li>)}</ul><p className="cart-delivery"><Truck aria-hidden /><span><strong>Free delivery on every order</strong></span></p></div>
-    <aside className="cart-summary"><div className="cart-summary-heading"><h2>Order summary</h2><span>{count} item{count === 1 ? "" : "s"}</span></div><dl><div><dt>Subtotal</dt><dd>{money(quote.subtotalMinor)}</dd></div>{quote.discountMinor > 0 && <div className="cart-discount"><dt>Quantity discount</dt><dd>−{money(quote.discountMinor)}</dd></div>}<div><dt>Delivery</dt><dd>Free</dd></div><div className="cart-total"><dt>Total <small>{quote.currency}</small></dt><dd>{money(quote.totalMinor)}</dd></div></dl>{quote.discountMinor > 0 && <p className="cart-saving-total"><Tag aria-hidden /> You’re saving {money(quote.discountMinor)}</p>}<button ref={mainCheckout} className="cart-button cart-primary" type="button" disabled={!canCheckout} onClick={() => void proceed()}>{checkingOut ? "VALIDATING CART…" : "PROCEED TO CHECKOUT"} <ArrowRight aria-hidden /></button><Link href="/products" className="cart-button cart-secondary">Continue shopping</Link><p className="cart-service"><Truck aria-hidden /> Free delivery</p></aside></div>}
+    </li>;
+    })}</ul>{allFreeDelivery ? <p className="cart-delivery"><Truck aria-hidden /><span><strong>Free delivery</strong></span></p> : shippingMinor > 0 ? <p className="cart-delivery"><Truck aria-hidden /><span>Delivery: <strong>{money(shippingMinor)}</strong>{hasFreeDeliveryLine ? " (free delivery items marked above)" : ""}</span></p> : null}</div>
+    <aside className="cart-summary"><div className="cart-summary-heading"><h2>Order summary</h2><span>{count} item{count === 1 ? "" : "s"}</span></div><dl><div><dt>Subtotal</dt><dd>{money(quote.subtotalMinor)}</dd></div>{quote.discountMinor > 0 && <div className="cart-discount"><dt>Quantity discount</dt><dd>−{money(quote.discountMinor)}</dd></div>}<div><dt>Delivery</dt><dd>{shippingMinor === 0 ? "Free" : money(shippingMinor)}</dd></div><div className="cart-total"><dt>Total <small>{quote.currency}</small></dt><dd>{money(quote.totalMinor)}</dd></div></dl>{quote.discountMinor > 0 && <p className="cart-saving-total"><Tag aria-hidden /> You’re saving {money(quote.discountMinor)}</p>}<button ref={mainCheckout} className="cart-button cart-primary" type="button" disabled={!canCheckout} onClick={() => void proceed()}>{checkingOut ? "VALIDATING CART…" : "PROCEED TO CHECKOUT"} <ArrowRight aria-hidden /></button><Link href="/products" className="cart-button cart-secondary">Continue shopping</Link>{allFreeDelivery ? <p className="cart-service"><Truck aria-hidden /> Free delivery</p> : shippingMinor > 0 ? <p className="cart-service"><Truck aria-hidden /> Delivery: {money(shippingMinor)}</p> : null}</aside></div>}
     {removed && <div className="cart-toast" role="status"><span>{removed.name} removed.</span><button ref={undoButton} type="button" onClick={() => void undo()}>Undo</button><button type="button" aria-label="Dismiss notification" onClick={() => setRemoved(null)}><X aria-hidden /></button></div>}
     {status && !removed && <p className="sr-only" role="status">{status}</p>}
     {quote && count > 0 && showSticky && <div className="cart-sticky"><div><small>Total · {count} item{count === 1 ? "" : "s"}</small><strong>{money(quote.totalMinor)}</strong></div><button type="button" className="cart-button cart-primary" disabled={!canCheckout} onClick={() => void proceed()}>CHECKOUT <ArrowRight aria-hidden /></button></div>}

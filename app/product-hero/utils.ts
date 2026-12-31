@@ -8,7 +8,9 @@ export function formatMoney(minor: number, currency: string): string {
   const wholeRupees = currency === "PKR";
   return new Intl.NumberFormat(wholeRupees ? "en-PK" : undefined, {
     style: "currency", currency,
-    ...(wholeRupees ? { currencyDisplay: "code" as const, minimumFractionDigits: 2, maximumFractionDigits: 2 } : {}),
+    ...(wholeRupees
+      ? { currencyDisplay: "code" as const, minimumFractionDigits: minor % 100 === 0 ? 0 : 2, maximumFractionDigits: 2 }
+      : {}),
   }).format(minor / 100);
 }
 export function discountPercent(priceMinor: number, compareAtMinor?: number): number | undefined {

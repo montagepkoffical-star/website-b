@@ -15,9 +15,45 @@ import { applyPixelAdvancedMatching, readMetaClickContext } from "../meta-attrib
 import { formatPakistaniPhoneInput, normalizePakistaniPhoneForOrder } from "./phone";
 import "./checkout.css";
 
-type Line = { variantId: string; quantity: number; name: string; slug: string; variant: string; currency: string; priceMinor: number; stock: number; available: boolean };
-type Quote = { lines: Line[]; subtotalMinor: number; discountMinor: number; totalMinor: number; currency: string | null };
+type Line = {
+  productId?: string;
+  variantId: string;
+  quantity: number;
+  sku?: string;
+  name: string;
+  slug: string;
+  variant: string;
+  variantSubtitle?: string | null;
+  packSize?: number | null;
+  packUnit?: string | null;
+  totalUnits?: number | null;
+  freeDelivery?: boolean;
+  currency: string;
+  priceMinor: number;
+  basePriceMinor: number;
+  lineTotalMinor: number;
+  discountMinor: number;
+  discountPercent: number;
+  stock: number;
+  available: boolean;
+};
+type Quote = {
+  lines: Line[];
+  subtotalMinor: number;
+  discountMinor: number;
+  shippingMinor?: number;
+  freeDelivery?: boolean;
+  totalMinor: number;
+  currency: string | null;
+};
 type Confirmation = { orderId: string; orderNumber: number; totalMinor: number; currency: string; whatsappUrl: string | null };
+function formatTotalUnits(line: Pick<Line, "totalUnits" | "packSize" | "packUnit" | "quantity">): string | null {
+  const total = line.totalUnits ?? (line.packSize && line.packSize > 0 ? line.packSize * line.quantity : null);
+  if (!total || total <= 0) return null;
+  const rawUnit = line.packUnit?.trim() || "unit";
+  const unit = total === 1 ? rawUnit : rawUnit.endsWith("s") ? rawUnit : `${rawUnit}s`;
+  return `${total} ${unit}`;
+}
 export default function CheckoutClient() {
   const raw = useCartRaw();
   const [quote, setQuote] = useState<Quote | null>(null);
@@ -35,8 +71,18 @@ export default function CheckoutClient() {
   useEffect(() => {
     if (!checkoutTracked.current && quote?.currency && quote.lines.length && !loading) {
       checkoutTracked.current = true;
-      window.fbq?.("track", "InitiateCheckout", { currency: quote.currency, value: quote.totalMinor / 100,
-        num_items: quote.lines.reduce((sum, line) => sum + line.quantity, 0) });
+      window.fbq?.("track", "InitiateCheckout", {
+        content_ids: quote.lines.map(line => line.variantId),
+        content_type: "product",
+        contents: quote.lines.map(line => ({
+          id: line.variantId,
+          quantity: line.quantity,
+          item_price: Number((line.lineTotalMinor / line.quantity / 100).toFixed(2)),
+        })),
+        currency: quote.currency,
+        value: quote.totalMinor / 100,
+        num_items: quote.lines.reduce((sum, line) => sum + line.quantity, 0),
+      });
     }
   }, [quote, loading]);
   useEffect(() => {
@@ -51,7 +97,7 @@ export default function CheckoutClient() {
     const version = ++quoteVersion.current;
     const lines = readLines(raw);
     if (!lines.length) {
-      setQuote({ lines: [], subtotalMinor: 0, discountMinor: 0, totalMinor: 0, currency: null });
+      setQuote({ lines: [], subtotalMinor: 0, discountMinor: 0, shippingMinor: 0, freeDelivery: false, totalMinor: 0, currency: null });
       setError("");
       setLoading(false);
       return;
@@ -158,6 +204,8 @@ export default function CheckoutClient() {
   }
   const money = (minor: number) => quote?.currency ? formatMoney(minor, quote.currency) : "—";
   const count = quote?.lines.reduce((sum, line) => sum + line.quantity, 0) || 0;
+  const shippingMinor = quote?.shippingMinor ?? 0;
+  const isFreeDelivery = quote?.freeDelivery ?? (shippingMinor === 0 && !!quote?.lines.length && quote.lines.every(line => line.freeDelivery !== false));
   if (confirmation) {
     return (
       <main className="checkout">
@@ -242,26 +290,41 @@ export default function CheckoutClient() {
                   <h2>Your items ({count})</h2>
                   <Link href="/products">Continue shopping</Link>
                 </div>
-                {quote.lines.map(line => (
-                  <div className="checkout-line" key={line.variantId}>
-                    <div className="checkout-line-copy">
-                      <Link href={line.slug ? `/products/${line.slug}` : "/products"}>
-                        <strong>{line.name}</strong>
-                      </Link>
-                      <span>{line.variant}</span>
-                      <small className={line.available ? "checkout-stock" : "checkout-error-text"}>
-                        {line.available ? "In stock" : "Unavailable at this quantity"}
-                      </small>
+                {quote.lines.map(line => {
+                  const variantLabel = [line.variant, line.variantSubtitle].filter(Boolean).join(" · ");
+                  const unitsText = formatTotalUnits(line);
+                  return (
+                    <div className="checkout-line" key={line.variantId}>
+                      <div className="checkout-line-copy">
+                        <Link href={line.slug ? `/products/${line.slug}` : "/products"}>
+                          <strong>{line.name}</strong>
+                        </Link>
+                        {variantLabel && <span>{variantLabel}</span>}
+                        {(unitsText || line.sku || line.freeDelivery) && (
+                          <div className="checkout-line-meta">
+                            {unitsText && <span>{unitsText}</span>}
+                            {line.sku && <span>SKU: {line.sku}</span>}
+                            {line.freeDelivery && <span className="checkout-line-delivery">Free delivery</span>}
+                          </div>
+                        )}
+                        <small className={line.available ? "checkout-stock" : "checkout-error-text"}>
+                          {line.available ? "In stock" : "Unavailable at this quantity"}
+                        </small>
+                      </div>
+                      <div className="checkout-qty">
+                        <button type="button" aria-label={`Decrease ${line.name} quantity`} disabled={processing !== null || loading} onClick={() => update(line.variantId, line.quantity - 1)}>−</button>
+                        <span>{line.quantity}</span>
+                        <button type="button" aria-label={`Increase ${line.name} quantity`} disabled={processing !== null || loading || line.quantity >= line.stock} onClick={() => update(line.variantId, line.quantity + 1)}>+</button>
+                      </div>
+                      <div className="checkout-line-price">
+                        <strong>{money(line.lineTotalMinor)}</strong>
+                        {line.discountMinor > 0 && <del>{money(line.basePriceMinor * line.quantity)}</del>}
+                        {line.discountMinor > 0 && <span className="checkout-line-saving">SAVE {line.discountPercent}%</span>}
+                      </div>
+                      <button className="checkout-remove" type="button" disabled={processing !== null} onClick={() => update(line.variantId, 0)} aria-label={`Remove ${line.name}`}>Remove</button>
                     </div>
-                    <div className="checkout-qty">
-                      <button type="button" aria-label={`Decrease ${line.name} quantity`} disabled={processing !== null || loading} onClick={() => update(line.variantId, line.quantity - 1)}>−</button>
-                      <span>{line.quantity}</span>
-                      <button type="button" aria-label={`Increase ${line.name} quantity`} disabled={processing !== null || loading || line.quantity >= line.stock} onClick={() => update(line.variantId, line.quantity + 1)}>+</button>
-                    </div>
-                    <strong>{money(line.priceMinor * line.quantity)}</strong>
-                    <button className="checkout-remove" type="button" disabled={processing !== null} onClick={() => update(line.variantId, 0)} aria-label={`Remove ${line.name}`}>Remove</button>
-                  </div>
-                ))}
+                  );
+                })}
               </section>
 
               <section>
@@ -342,9 +405,9 @@ export default function CheckoutClient() {
             <aside className="checkout-summary">
               <div className="checkout-section-head">
                 <h2>Order summary</h2>
-                <span>{count} items</span>
+                <span>{count} item{count === 1 ? "" : "s"}</span>
               </div>
-              <p className="checkout-free">Free delivery on every order</p>
+              {isFreeDelivery && <p className="checkout-free">Free delivery</p>}
               <dl>
                 <div>
                   <dt>Subtotal</dt>
@@ -358,7 +421,7 @@ export default function CheckoutClient() {
                 )}
                 <div>
                   <dt>Delivery</dt>
-                  <dd>Free</dd>
+                  <dd>{shippingMinor === 0 ? "Free" : money(shippingMinor)}</dd>
                 </div>
                 <div className="checkout-total">
                   <dt>Total</dt>

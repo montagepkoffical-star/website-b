@@ -29,6 +29,16 @@ export function QuickAddButton({ state, quantity = 0, message, onClick }: { stat
   </div>;
 }
 
+function defaultChoicesFor(product: ProductHeroData | null): Record<string, string> {
+  if (!product?.variants.length) return {};
+  const preferred =
+    product.variants.find(variant => variant.isDefault && (variant.stock === null || variant.stock > 0)) ??
+    product.variants.find(variant => variant.isDefault) ??
+    product.variants.find(variant => variant.stock === null || variant.stock > 0) ??
+    product.variants[0];
+  return preferred ? { ...preferred.choices } : {};
+}
+
 export default function QuickAdd({ item, initialProduct }: { item: CardData; initialProduct?: ProductHeroData }) {
   const quantity = useCartQuantity(item.variantId);
   const [transient, setTransient] = useState<"loading" | "success" | "error" | "reconciling" | "sold-out" | "quantity-limit" | null>(null);
@@ -37,7 +47,7 @@ export default function QuickAdd({ item, initialProduct }: { item: CardData; ini
   const [message, setMessage] = useState("");
   const [optionsOpen, setOptionsOpen] = useState(false);
   const [product, setProduct] = useState<ProductHeroData | null>(initialProduct ?? null);
-  const [chosen, setChosen] = useState<Record<string, string>>({});
+  const [chosen, setChosen] = useState<Record<string, string>>(() => defaultChoicesFor(initialProduct ?? null));
   const dialog = useRef<HTMLDialogElement>(null);
   const timer = useRef<number | null>(null);
   const guard = useRef(false);
@@ -57,7 +67,10 @@ export default function QuickAdd({ item, initialProduct }: { item: CardData; ini
     if (guard.current || isAdding(variantId)) return false;
     guard.current = true;
     setTransient("loading"); setMessage("");
-    const result = await addLocalCartUnit(variantId, priceMinor);
+    const result = await addLocalCartUnit(variantId, priceMinor, {
+      currency: product?.currency ?? item.currency,
+      valueMinor: priceMinor,
+    });
     guard.current = false;
     if (result.kind === "success") {
       setConfirmed({ variantId, quantity: result.quantity });
@@ -81,8 +94,12 @@ export default function QuickAdd({ item, initialProduct }: { item: CardData; ini
       try {
         const response = await fetch(`/api/products/${encodeURIComponent(item.slug)}`);
         if (!response.ok) throw new Error();
-        setProduct(await response.json() as ProductHeroData);
+        const loaded = await response.json() as ProductHeroData;
+        setProduct(loaded);
+        setChosen(current => (Object.keys(current).length ? current : defaultChoicesFor(loaded)));
       } catch { setMessage("Options are unavailable. Please try again."); }
+    } else {
+      setChosen(current => (Object.keys(current).length ? current : defaultChoicesFor(product)));
     }
   }
   useEffect(() => {
@@ -101,7 +118,23 @@ export default function QuickAdd({ item, initialProduct }: { item: CardData; ini
           const available = product.variants.some(variant => variant.stock !== null && variant.stock > 0 && variant.choices[option.id] === value.id && product.options.every(other => other.id === option.id || !chosen[other.id] || variant.choices[other.id] === chosen[other.id]));
           return <label key={value.id}><input type="radio" name={`quick-${item.id}-${option.id}`} checked={chosen[option.id] === value.id} disabled={!available} onChange={() => setChosen(current => ({ ...current, [option.id]: value.id }))} />{value.label}</label>;
         })}</div></fieldset>) : <p role="status">{message || "Loading options…"}</p>}
-        {selected && <p>{formatMoney(selected.priceMinor, product!.currency)} · {selected.stock === 0 ? "Out of stock" : `${selected.stock ?? "Unknown"} available`}{selectedQuantity > 0 ? ` · ${selectedQuantity} in cart` : ""}</p>}
+        {selected && (
+          <div className="quick-add-meta">
+            <p>
+              {selected.subtitle ? `${selected.subtitle} · ` : ""}
+              {formatMoney(selected.priceMinor, product!.currency)}
+              {selected.packSize && selected.packSize > 0
+                ? ` (${formatMoney(Math.round(selected.priceMinor / selected.packSize), product!.currency)} / ${selected.packUnit || "unit"})`
+                : ""}
+              {" · "}
+              {selected.stock === 0 ? "Out of stock" : `${selected.stock ?? "Unknown"} available`}
+              {selectedQuantity > 0 ? ` · ${selectedQuantity} in cart` : ""}
+            </p>
+            {(selected.freeDelivery ?? product?.freeDelivery) && (
+              <span className="quick-add-delivery">Free delivery</span>
+            )}
+          </div>
+        )}
         <button type="button" className="sheet-action" disabled={!selected || selected.stock === null || selected.stock <= selectedQuantity || transient === "loading"} onClick={async () => { if (!selected) return; if (await add(selected.id, selected.priceMinor)) closeOptions(); }}>Add to cart</button>
         {transient === "error" && <p role="alert">{message}</p>}
       </div>
