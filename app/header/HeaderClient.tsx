@@ -72,10 +72,12 @@ function SearchContent({ close }: { close: () => void }) {
 export default function HeaderClient({ data }: { data: NavigationData }) {
   const [shopOpen, setShopOpen] = useState(false);
   const [overlay, setOverlay] = useState<Overlay>(null);
+  const [hiddenOnScroll, setHiddenOnScroll] = useState(false);
   const dialog = useRef<HTMLDialogElement>(null);
   const opener = useRef<HTMLElement | null>(null);
   const hoverTimer = useRef<number | null>(null);
   const lockedScroll = useRef(0);
+  const lastScrollY = useRef(0);
   const cartSnapshot = useCartSnapshot();
   let cart: Record<string, number> = {};
   try { cart = JSON.parse(cartSnapshot) as Record<string, number>; } catch { cart = {}; }
@@ -123,10 +125,44 @@ export default function HeaderClient({ data }: { data: NavigationData }) {
     return () => window.removeEventListener("resize", listener);
   }, [overlay]);
   useEffect(() => () => { if (hoverTimer.current !== null) window.clearTimeout(hoverTimer.current); }, []);
+  useEffect(() => {
+    lastScrollY.current = window.scrollY;
+    let frame = 0;
+    const update = () => {
+      frame = 0;
+      if (overlay || shopOpen || document.body.classList.contains("header-modal-open")) {
+        setHiddenOnScroll(false);
+        return;
+      }
+      const currentY = Math.max(0, window.scrollY);
+      const delta = currentY - lastScrollY.current;
+      if (currentY <= 72) {
+        setHiddenOnScroll(false);
+        lastScrollY.current = currentY;
+        return;
+      }
+      if (delta > 8) {
+        setHiddenOnScroll(true);
+        lastScrollY.current = currentY;
+      } else if (delta < -8) {
+        setHiddenOnScroll(false);
+        lastScrollY.current = currentY;
+      }
+    };
+    const onScroll = () => {
+      if (!frame) frame = window.requestAnimationFrame(update);
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => {
+      window.removeEventListener("scroll", onScroll);
+      if (frame) window.cancelAnimationFrame(frame);
+    };
+  }, [overlay, shopOpen]);
   const scheduleOpen = () => { if (hoverTimer.current !== null) window.clearTimeout(hoverTimer.current); hoverTimer.current = window.setTimeout(() => setShopOpen(true), Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--semantic-header-hover-intent"))); };
   const scheduleClose = () => { if (hoverTimer.current !== null) window.clearTimeout(hoverTimer.current); hoverTimer.current = window.setTimeout(() => setShopOpen(false), Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--semantic-header-exit-intent"))); };
   const nav = (href: string, label: string) => <Link href={href} onClick={closeShop}>{label}</Link>;
-  return <header className="site-header" onPointerLeave={event => { if (event.pointerType === "mouse" && shopOpen) scheduleClose(); }}>
+  const isHeaderHidden = hiddenOnScroll && !overlay && !shopOpen;
+  return <header className="site-header" data-hidden={isHeaderHidden || undefined} onPointerLeave={event => { if (event.pointerType === "mouse" && shopOpen) scheduleClose(); }}>
     {data.announcement && !announcementDismissed && <div className="header-announcement"><div className="header-announcement-message">{data.announcement.destination ? <Link href={data.announcement.destination}>{data.announcement.message}</Link> : <span>{data.announcement.message}</span>}</div>{data.announcement.dismissible && <button className="header-icon" aria-label="Dismiss announcement" onClick={() => { try { sessionStorage.setItem(`announcement:${data.announcement!.id}`, "dismissed"); window.dispatchEvent(new Event("announcement-change")); } catch { document.querySelector<HTMLElement>(".header-announcement")?.remove(); } }}><X aria-hidden /></button>}</div>}
     <div className="header-row">
       <div className="header-mobile-left"><button className="header-icon" aria-label="Open navigation" onClick={event => openOverlay("menu", event.currentTarget)}><Menu aria-hidden /></button><button className="header-icon" aria-label="Search products" onClick={event => openOverlay("search", event.currentTarget)}><Search aria-hidden /></button></div>
