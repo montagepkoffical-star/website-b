@@ -50,6 +50,78 @@ export async function readMediaDimensions(file: File): Promise<MediaDimensions |
   return null;
 }
 
+const MAX_OPTIMIZED_IMAGE_DIMENSION = 1400;
+const TARGET_WEBP_QUALITY = 0.84;
+const WEBP_REENCODE_THRESHOLD_BYTES = 150 * 1024;
+
+function toWebpFilename(filename: string): string {
+  const dot = filename.lastIndexOf(".");
+  const stem = dot > 0 ? filename.slice(0, dot) : filename;
+  return `${stem || "product-image"}.webp`;
+}
+
+export async function optimizeProductImageForUpload(
+  file: File,
+  dims: MediaDimensions | null,
+): Promise<{ file: File; dims: MediaDimensions | null }> {
+  if (!file.type.startsWith("image/") || file.type === "image/svg+xml" || file.type === "image/gif") {
+    return { file, dims };
+  }
+
+  const maxDim = dims ? Math.max(dims.width, dims.height) : 0;
+  if (
+    file.type === "image/webp" &&
+    file.size <= WEBP_REENCODE_THRESHOLD_BYTES &&
+    maxDim > 0 &&
+    maxDim <= MAX_OPTIMIZED_IMAGE_DIMENSION
+  ) {
+    return { file, dims };
+  }
+
+  const url = URL.createObjectURL(file);
+  try {
+    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const element = new Image();
+      element.onload = () => resolve(element);
+      element.onerror = () => reject(new Error("Could not decode image"));
+      element.src = url;
+    });
+
+    const naturalW = img.naturalWidth || dims?.width || 1080;
+    const naturalH = img.naturalHeight || dims?.height || 1080;
+    const scale = Math.min(1, MAX_OPTIMIZED_IMAGE_DIMENSION / Math.max(naturalW, naturalH));
+    const targetW = Math.max(1, Math.round(naturalW * scale));
+    const targetH = Math.max(1, Math.round(naturalH * scale));
+
+    const canvas = document.createElement("canvas");
+    canvas.width = targetW;
+    canvas.height = targetH;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return { file, dims };
+    ctx.drawImage(img, 0, 0, targetW, targetH);
+
+    const blob = await new Promise<Blob | null>((resolve) =>
+      canvas.toBlob(resolve, "image/webp", TARGET_WEBP_QUALITY),
+    );
+    if (!blob) return { file, dims };
+    if (file.type === "image/webp" && blob.size >= file.size && scale === 1) {
+      return { file, dims };
+    }
+
+    return {
+      file: new File([blob], toWebpFilename(file.name), {
+        type: "image/webp",
+        lastModified: file.lastModified,
+      }),
+      dims: { width: targetW, height: targetH },
+    };
+  } catch {
+    return { file, dims };
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
 const DIRECT_UPLOAD_LIMIT_BYTES = 3.5 * 1024 * 1024;
 
 export async function uploadProductMediaFile(params: {
@@ -61,11 +133,14 @@ export async function uploadProductMediaFile(params: {
   replaceExistingImages?: boolean;
   preserveFilename?: boolean;
 }): Promise<Record<string, unknown>> {
-  const dims = await readMediaDimensions(params.file);
+  const initialDims = await readMediaDimensions(params.file);
+  const optimized = await optimizeProductImageForUpload(params.file, initialDims);
+  const uploadFile = optimized.file;
+  const dims = optimized.dims;
 
-  if (params.file.size <= DIRECT_UPLOAD_LIMIT_BYTES) {
+  if (uploadFile.size <= DIRECT_UPLOAD_LIMIT_BYTES) {
     const body = new FormData();
-    body.append("file", params.file);
+    body.append("file", uploadFile);
     body.append("sortOrder", String(params.sortOrder));
     body.append("isPrimary", String(params.isPrimary));
     body.append("preserveFilename", String(params.preserveFilename ?? true));
@@ -87,7 +162,7 @@ export async function uploadProductMediaFile(params: {
     });
     const data = (await res.json().catch(() => ({}))) as { media?: Record<string, unknown>; message?: string };
     if (!res.ok || !data.media) {
-      throw new Error(data.message || `Failed uploading ${params.file.name}`);
+      throw new Error(data.message || `Failed uploading ${uploadFile.name}`);
     }
     return data.media;
   }
@@ -97,9 +172,9 @@ export async function uploadProductMediaFile(params: {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
-      filename: params.file.name,
-      contentType: params.file.type,
-      fileSize: params.file.size,
+      filename: uploadFile.name,
+      contentType: uploadFile.type,
+      fileSize: uploadFile.size,
       preserveFilename: params.preserveFilename ?? true,
     }),
   });
@@ -109,19 +184,19 @@ export async function uploadProductMediaFile(params: {
     message?: string;
   };
   if (!signRes.ok || !signData.signedUrl || !signData.storagePath) {
-    throw new Error(signData.message || `Could not prepare upload for ${params.file.name}`);
+    throw new Error(signData.message || `Could not prepare upload for ${uploadFile.name}`);
   }
 
   const putRes = await fetch(signData.signedUrl, {
     method: "PUT",
     headers: {
-      "Content-Type": params.file.type,
+      "Content-Type": uploadFile.type,
       "x-upsert": "true",
     },
-    body: params.file,
+    body: uploadFile,
   });
   if (!putRes.ok) {
-    throw new Error(`Direct storage upload failed (${putRes.status}) for ${params.file.name}`);
+    throw new Error(`Direct storage upload failed (${putRes.status}) for ${uploadFile.name}`);
   }
 
   const registerRes = await fetch(`/api/admin/products/${params.productId}/media`, {
@@ -129,7 +204,7 @@ export async function uploadProductMediaFile(params: {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
       storagePath: signData.storagePath,
-      mimeType: params.file.type,
+      mimeType: uploadFile.type,
       sortOrder: params.sortOrder,
       isPrimary: params.isPrimary,
       replaceExistingImages: Boolean(params.replaceExistingImages),
@@ -144,7 +219,7 @@ export async function uploadProductMediaFile(params: {
     message?: string;
   };
   if (!registerRes.ok || !registerData.media) {
-    throw new Error(registerData.message || `Failed saving ${params.file.name} metadata`);
+    throw new Error(registerData.message || `Failed saving ${uploadFile.name} metadata`);
   }
   return registerData.media;
 }
