@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { resolveVariant, formatMoney, discountPercent, whatsappUrl } from "./utils.ts";
+import { resolveVariant, formatMoney, discountPercent, whatsappUrl, parseDescriptionBlocks } from "./utils.ts";
 
 const product = {
   options: [{ id: "size" }, { id: "color" }],
@@ -25,4 +25,30 @@ test("WhatsApp link validates phone and encodes message", () => {
   assert.equal(whatsappUrl("+12345678901", "Bottle & teal"), "https://wa.me/12345678901?text=Bottle%20%26%20teal");
   assert.equal(whatsappUrl("https://api.whatsapp.com/message/FRZGQ24OKTLFJ1?autoload=1&app_absent=0", "Hello"), "https://api.whatsapp.com/message/FRZGQ24OKTLFJ1?autoload=1&app_absent=0");
   assert.equal(whatsappUrl("invalid", "Message"), undefined);
+});
+test("parseDescriptionBlocks structures paragraphs, headings, and lists", () => {
+  assert.deepEqual(parseDescriptionBlocks("   "), []);
+  assert.deepEqual(parseDescriptionBlocks("Simple single sentence."), [
+    { type: "paragraph", text: "Simple single sentence." },
+  ]);
+  const structured = parseDescriptionBlocks(
+    "Keep Your Little One Warm!\n\nKey Features\n\n- Pack of 6: Includes six tops.\n- Infant Size: Designed for infants.\n\nPackage Includes\n\n- 6 × Infant Wool High-Neck Tops\n\nA useful essential!"
+  );
+  assert.deepEqual(structured, [
+    { type: "paragraph", text: "Keep Your Little One Warm!" },
+    { type: "heading", text: "Key Features" },
+    {
+      type: "list",
+      items: [
+        { label: "Pack of 6", text: "Includes six tops." },
+        { label: "Infant Size", text: "Designed for infants." },
+      ],
+    },
+    { type: "heading", text: "Package Includes" },
+    {
+      type: "list",
+      items: [{ text: "6 × Infant Wool High-Neck Tops" }],
+    },
+    { type: "paragraph", text: "A useful essential!" },
+  ]);
 });

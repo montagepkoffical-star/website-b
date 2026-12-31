@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { addLocalCartQuantity } from "../cart.client";
 import QuantityBreakSelector from "../quantity-break/QuantityBreakSelector";
 import { quantityQuote } from "../quantity-break/pricing";
+import ProductDescription from "./ProductDescription";
 import ProductGallery from "./ProductGallery";
 import ProductOptions from "./ProductOptions";
 import PurchaseActions, { type PurchaseIntent } from "./PurchaseActions";
@@ -96,7 +97,6 @@ export default function ProductHero({ product }: { product: ProductHeroData }) {
         {product.rating && product.rating.count > 0 && <div className="rating" aria-label={`Rated ${product.rating.average} out of 5 from ${product.rating.count} reviews`}><span aria-hidden>★★★★★</span><span>{product.rating.average.toFixed(1)} ({product.rating.count} reviews)</span></div>}
         <div className="price-row">{variant ? <><strong className="price">{formatMoney(variant.priceMinor, product.currency)}</strong>{variant.compareAtMinor && variant.compareAtMinor > variant.priceMinor && <s className="compare-price">{formatMoney(variant.compareAtMinor, product.currency)}</s>}{discount && <span className="discount">Save {discount}%</span>}</> : minimum !== undefined ? <><strong className="price">{minimum === maximum ? formatMoney(minimum, product.currency) : `From ${formatMoney(minimum, product.currency)}`}</strong><span className="price-help">Select options for price and availability</span></> : <span>Price unavailable</span>}</div>
         {variant && <QuantityBreakSelector breaks={product.quantityBreaks} priceMinor={variant.priceMinor} currency={product.currency} quantity={quantity} stock={variant.stock} onQuantityChange={setQuantity} />}
-        {product.description && <p className="description">{product.description}</p>}
         {!!product.extraDetails?.length && (
           <dl className="extra-details" aria-label="Product specifications">
             {product.extraDetails.map((detail, idx) => (
@@ -117,6 +117,7 @@ export default function ProductHero({ product }: { product: ProductHeroData }) {
         </section>
         <PurchaseActions onAction={action => void act(action)} disabled={adding || !!variant && (variant.stock === null || variant.stock < quantity)} reason={adding ? "Adding to cart…" : "Choose options and quantity. Orders are completed in checkout."} footerVisible={footerVisible} identity={recommendVisible ? { name: product.name, detail: product.options.map(option => option.values.find(value => value.id === choices[option.id])?.label).filter(Boolean).join(" · "), price: variant ? formatMoney(tierQuote?.totalMinor ?? variant.priceMinor * quantity, product.currency) : undefined, image: selectedMedia.find(item => item.mediaType !== "video")?.src } : undefined} />
         {error && <p id="selection-error" className="feedback" role="alert">{error}</p>}
+        <ProductDescription key={product.id} description={product.description} />
         {!!product.services?.length && <div className="services">{product.services.map(item => { const Icon = serviceIcons[item.icon]; const content = <><span className="feature-icon"><Icon aria-hidden /></span><span><strong>{item.label}</strong>{item.detail && <small>{item.detail}</small>}</span></>; return item.href ? <a key={item.label} href={item.href} className="service">{content}</a> : <div key={item.label} className="service">{content}</div>; })}</div>}
       </div>
     </div>
