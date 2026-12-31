@@ -140,31 +140,44 @@ def target_webp_path(storage_path: str) -> str:
     return str(p.with_suffix(".webp"))
 
 
-def process_row(
-    row: dict,
+def process_group(
+    group_rows: list[dict],
     *,
     base_url: str,
     api_key: str,
     apply_changes: bool,
 ) -> dict:
-    old_path = row["storage_path"]
+    rep = group_rows[0]
+    old_path = rep["storage_path"]
     if not old_path:
-        return {"status": "skipped", "reason": "missing_path"}
+        return {"status": "skipped", "reason": "missing_path", "row_count": len(group_rows)}
 
-    raw_bytes = download_public_object(base_url, row["storage_bucket"], old_path)
+    raw_bytes = download_public_object(base_url, rep["storage_bucket"], old_path)
     orig_size = len(raw_bytes)
-    is_webp = row.get("mime_type") == "image/webp" and old_path.lower().endswith(".webp")
-    max_dim = max(int(row.get("width") or 0), int(row.get("height") or 0))
+    is_webp = all(
+        r.get("mime_type") == "image/webp" for r in group_rows
+    ) and old_path.lower().endswith(".webp")
+    max_dim = max(int(rep.get("width") or 0), int(rep.get("height") or 0))
 
     if is_webp and orig_size <= OVERSIZED_WEBP_BYTES and 0 < max_dim <= MAX_DIMENSION:
-        return {"status": "already_optimal", "orig_bytes": orig_size, "new_bytes": orig_size}
+        return {
+            "status": "already_optimal",
+            "orig_bytes": orig_size,
+            "new_bytes": orig_size,
+            "row_count": len(group_rows),
+        }
 
     webp_bytes, new_w, new_h = convert_to_webp(raw_bytes)
     new_size = len(webp_bytes)
     new_path = target_webp_path(old_path)
 
     if is_webp and new_size >= orig_size and max_dim <= MAX_DIMENSION:
-        return {"status": "already_optimal", "orig_bytes": orig_size, "new_bytes": orig_size}
+        return {
+            "status": "already_optimal",
+            "orig_bytes": orig_size,
+            "new_bytes": orig_size,
+            "row_count": len(group_rows),
+        }
 
     if apply_changes:
         encoded_new = urllib.parse.quote(new_path, safe="/")
@@ -180,10 +193,11 @@ def process_row(
                 "cache-control": CACHE_CONTROL_SECONDS,
             },
         )
+        encoded_old_query = urllib.parse.quote(old_path, safe="")
         rest_request(
             base_url,
             api_key,
-            f"/rest/v1/product_media?id=eq.{urllib.parse.quote(row['id'])}",
+            f"/rest/v1/product_media?storage_bucket=eq.product-media&storage_path=eq.{encoded_old_query}",
             method="PATCH",
             payload={
                 "storage_path": new_path,
@@ -207,11 +221,12 @@ def process_row(
 
     return {
         "status": "optimized",
-        "old_mime": row.get("mime_type"),
+        "old_mime": rep.get("mime_type"),
         "orig_bytes": orig_size,
         "new_bytes": new_size,
         "old_path": old_path,
         "new_path": new_path,
+        "row_count": len(group_rows),
     }
 
 
@@ -220,7 +235,7 @@ def main() -> int:
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--dry-run", action="store_true", help="Inspect and report projected savings only.")
     mode.add_argument("--apply", action="store_true", help="Upload WebP files and update product_media.")
-    parser.add_argument("--limit", type=int, default=0, help="Process at most N images (0 = all).")
+    parser.add_argument("--limit", type=int, default=0, help="Process at most N unique files (0 = all).")
     parser.add_argument("--workers", type=int, default=6, help="Concurrent workers.")
     args = parser.parse_args()
 
@@ -240,7 +255,11 @@ def main() -> int:
         return 1
 
     rows = fetch_all_image_rows(base_url, read_key)
-    candidates = rows[: args.limit] if args.limit > 0 else rows
+    grouped: dict[str, list[dict]] = {}
+    for row in rows:
+        grouped.setdefault(row.get("storage_path") or row["id"], []).append(row)
+    groups = list(grouped.values())
+    candidates = groups[: args.limit] if args.limit > 0 else groups
 
     stats = {"already_optimal": 0, "optimized": 0, "skipped": 0, "errors": 0}
     orig_total = 0
@@ -250,16 +269,16 @@ def main() -> int:
     with ThreadPoolExecutor(max_workers=max(1, args.workers)) as pool:
         futures = {
             pool.submit(
-                process_row,
-                row,
+                process_group,
+                group,
                 base_url=base_url,
                 api_key=secret_key if args.apply else read_key,
                 apply_changes=args.apply,
-            ): row
-            for row in candidates
+            ): group
+            for group in candidates
         }
         for idx, future in enumerate(as_completed(futures), 1):
-            row = futures[future]
+            group = futures[future]
             try:
                 res = future.result()
                 st = res["status"]
@@ -275,9 +294,9 @@ def main() -> int:
                     entry["new"] += res["new_bytes"]
             except Exception as exc:
                 stats["errors"] += 1
-                print(f"ERROR {row.get('storage_path')}: {exc}", file=sys.stderr)
+                print(f"ERROR {group[0].get('storage_path')}: {exc}", file=sys.stderr)
             if idx % 50 == 0 or idx == len(candidates):
-                print(f"Processed {idx}/{len(candidates)} images...")
+                print(f"Processed {idx}/{len(candidates)} unique files...")
 
     print(
         json.dumps(
