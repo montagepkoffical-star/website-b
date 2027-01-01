@@ -17,8 +17,13 @@ order; it is not a Clarity browser event.
 
 ## Create the funnel in Clarity
 
-In the Clarity project, open **Settings → Funnels → New funnel**. Add these
-custom event steps in order:
+Clarity must first collect each API event before it becomes selectable. In
+**Settings → Smart events → New event → API events**, verify that
+`AddedToCart`, `CheckoutStarted`, and `OrderSubmitted` have been detected.
+If needed, create a named smart event from each detected API event.
+
+Then open **Settings → Funnels → New funnel** and add these smart event steps
+in order:
 
 1. `AddedToCart`
 2. `CheckoutStarted`
@@ -35,5 +40,9 @@ navigation from a tracked storefront document into `/admin` forces a fresh page
 load so the existing Clarity session does not follow staff into the dashboard.
 Older admin sessions recorded before this change can still appear in historical
 Clarity data; filter them by URL there.
+
+The live project showed **No API events detected** when this setup was first
+attempted. The funnel cannot be saved with the intended event steps until
+Clarity has ingested them, including a genuine saved order for `OrderSubmitted`.
 
 Microsoft's setup guide: https://learn.microsoft.com/en-us/clarity/setup-and-installation/funnels
