@@ -11,6 +11,7 @@ import {
   writeClientCart,
 } from "../cart-storage.client";
 import { formatMoney } from "../product-hero/utils";
+import { tagClarityOrder, trackClarityEvent } from "../clarity.client";
 import { applyPixelAdvancedMatching, readMetaClickContext, readUtmAttribution } from "../meta-attribution.client";
 import { formatPakistaniPhoneInput, normalizePakistaniPhoneForOrder } from "./phone";
 import "./checkout.css";
@@ -83,6 +84,7 @@ export default function CheckoutClient() {
         value: quote.totalMinor / 100,
         num_items: quote.lines.reduce((sum, line) => sum + line.quantity, 0),
       });
+      trackClarityEvent("CheckoutStarted");
     }
   }, [quote, loading]);
   useEffect(() => {
@@ -196,6 +198,8 @@ export default function CheckoutClient() {
         country: typeof fields.country === "string" ? fields.country : undefined,
       });
       window.fbq?.("trackCustom", "OrderSubmitted", { order_id: String(saved.orderNumber) }, { eventID: `submitted-${saved.orderId}` });
+      tagClarityOrder(saved.orderId, channel);
+      trackClarityEvent("OrderSubmitted");
       setConfirmation(saved);
       setModalOpen(true);
       setProcessing(null);

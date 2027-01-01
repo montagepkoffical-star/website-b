@@ -1,7 +1,7 @@
+/* eslint-disable @next/next/no-html-link-for-pages -- A full navigation isolates admin from storefront Clarity. */
 "use client";
 
 import Image from "next/image";
-import Link from "next/link";
 import { useActionState } from "react";
 import { CircleAlert, LoaderCircle } from "lucide-react";
 import { loginAdminAction, type LoginActionState } from "./actions";
@@ -73,9 +73,9 @@ export default function AdminLoginForm({ nextPath }: { nextPath: string }) {
           </button>
         </form>
 
-        <Link href="/" className="admin-link-more" style={{ alignSelf: "flex-start" }}>
+        <a href="/" className="admin-link-more" style={{ alignSelf: "flex-start" }}>
           ← Return to MontagePK store
-        </Link>
+        </a>
       </div>
     </div>
   );

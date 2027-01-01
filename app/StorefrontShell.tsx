@@ -1,6 +1,7 @@
 "use client";
 
 import { usePathname } from "next/navigation";
+import { useLayoutEffect, useRef } from "react";
 import type { ReactNode } from "react";
 
 export default function StorefrontShell({
@@ -15,6 +16,15 @@ export default function StorefrontShell({
   children: ReactNode;
 }) {
   const pathname = usePathname();
+  const previousPath = useRef(pathname);
+  useLayoutEffect(() => {
+    if (pathname?.startsWith("/admin") && previousPath.current && !previousPath.current.startsWith("/admin")) {
+      // Clarity is already running in this document. A full navigation creates
+      // a fresh admin document where the storefront tracker is never mounted.
+      window.location.replace(window.location.href);
+    }
+    previousPath.current = pathname;
+  }, [pathname]);
   if (pathname?.startsWith("/admin")) {
     return <>{children}</>;
   }

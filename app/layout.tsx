@@ -9,6 +9,7 @@ import SiteHeader from "./header/SiteHeader";
 import SiteFooter from "./footer/SiteFooter";
 import CartDrawer from "./cart/CartDrawer";
 import { MetaPixel } from "./meta-pixel";
+import ClarityTracker from "./ClarityTracker";
 import StorefrontShell from "./StorefrontShell";
 import WhatsappFloat from "./WhatsappFloat";
 import { getNavigationData, type NavigationData } from "./catalog.server";
@@ -42,17 +43,10 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       })(window,document,'script','dataLayer','GTM-W6JBCMFV');
     `}</Script>
     <noscript><iframe src="https://www.googletagmanager.com/ns.html?id=GTM-W6JBCMFV" height="0" width="0" style={{ display: "none", visibility: "hidden" }} title="Google Tag Manager" /></noscript>
-    <Script id="microsoft-clarity" strategy="lazyOnload">{`
-      (function(c,l,a,r,i,t,y){
-        c[a]=c[a]||function(){(c[a].q=c[a].q||[]).push(arguments)};
-        t=l.createElement(r);t.async=1;t.src="https://www.clarity.ms/tag/"+i;
-        y=l.getElementsByTagName(r)[0];y.parentNode.insertBefore(t,y);
-      })(window,document,"clarity","script","102678nybsn");
-    `}</Script>
     <StorefrontShell
       header={<SiteHeader data={navigation} />}
       footer={<SiteFooter navigation={navigation} />}
-      extras={<><CartDrawer /><WhatsappFloat href={whatsappHref} /><Analytics /><MetaPixel /></>}
+      extras={<><CartDrawer /><WhatsappFloat href={whatsappHref} /><Analytics /><MetaPixel /><ClarityTracker /></>}
     >{children}</StorefrontShell>
   </body></html>;
 }

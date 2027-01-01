@@ -1,5 +1,5 @@
+/* eslint-disable @next/next/no-html-link-for-pages -- A full navigation isolates admin from storefront Clarity. */
 import type { Metadata } from "next";
-import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
 import { ShieldAlert } from "lucide-react";
 import { requireAdminForPage } from "@/lib/admin/auth";
@@ -43,9 +43,9 @@ async function AuthenticatedAdminShell({ children }: { children: ReactNode }) {
                   </button>
                 </form>
               )}
-              <Link href="/" className="admin-btn-secondary">
+              <a href="/" className="admin-btn-secondary">
                 Return to store
-              </Link>
+              </a>
             </div>
           </div>
         </div>

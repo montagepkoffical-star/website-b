@@ -1,6 +1,7 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
+import { trackClarityEvent } from "./clarity.client";
 
 const key = "local-cart-v1";
 const pending = new Set<string>();
@@ -82,6 +83,7 @@ export async function addLocalCartQuantity(
       ...(tracking?.currency ? { currency: tracking.currency } : {}),
       ...(tracking?.valueMinor !== undefined ? { value: tracking.valueMinor / 100 } : {}),
     });
+    trackClarityEvent("AddedToCart");
     notify();
     return { kind: "success" as const, quantity: next[variantId] };
   } catch {

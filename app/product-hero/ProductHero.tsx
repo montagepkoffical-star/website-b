@@ -4,6 +4,7 @@ import { Flame, Leaf, Minus, Plus, RotateCcw, ShieldCheck, Snowflake, Truck, X }
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { addLocalCartQuantity } from "../cart.client";
+import { trackClarityEvent } from "../clarity.client";
 import QuantityBreakSelector from "../quantity-break/QuantityBreakSelector";
 import { quantityQuote, validBreaks } from "../quantity-break/pricing";
 import ProductDescription from "./ProductDescription";
@@ -118,6 +119,7 @@ export default function ProductHero({
       currency: product.currency,
       ...(initialOfferMinor !== undefined ? { value: Number((initialOfferMinor / 100).toFixed(2)) } : {}),
     });
+    trackClarityEvent("ProductViewed");
   }, [initialVariant, product.variants, product.currency, initialOfferMinor]);
 
   useEffect(() => {
