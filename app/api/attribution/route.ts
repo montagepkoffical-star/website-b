@@ -19,7 +19,7 @@ export async function POST(request: NextRequest) {
     externalId: typeof body?.externalId === "string" ? body.externalId : null,
   });
 
-  applyUtmCookie(request, response, body?.utm);
+  applyUtmCookie(request, response, body?.utm, { skipRequestUrlCapture: true });
 
   return response;
 }

@@ -1,7 +1,27 @@
 import { NextRequest, NextResponse } from "next/server";
-import { extractOrderAttribution, type OrderForAttribution } from "@/lib/admin/attribution";
+import {
+  extractOrderAttribution,
+  matchesAttributionFilter,
+  type AttributionFilterKey,
+  type AttributionQueryFilter,
+  type OrderForAttribution,
+} from "@/lib/admin/attribution";
 import { requireAdminForApi } from "@/lib/admin/auth";
 import { isMissingUtmColumnError, ORDER_UTM_SELECT_COLUMNS } from "@/lib/admin/queries";
+
+const ATTRIBUTION_FILTERS: { key: AttributionFilterKey; column: string }[] = [
+  { key: "source", column: "utm_source" },
+  { key: "campaign", column: "utm_campaign" },
+  { key: "content", column: "utm_content" },
+  { key: "placement", column: "utm_placement" },
+  { key: "term", column: "utm_term" },
+  { key: "medium", column: "utm_medium" },
+  { key: "landing", column: "landing_path" },
+  { key: "campaignId", column: "ad_campaign_id" },
+  { key: "adsetId", column: "adset_id" },
+  { key: "adId", column: "ad_id" },
+];
+const SPECIAL_SOURCES = new Set(["__meta_no_utm__", "__direct__", "__meta_utm__"]);
 
 function csvCell(value: unknown): string {
   const raw = value == null ? "" : String(value);
@@ -16,10 +36,12 @@ export async function GET(request: NextRequest) {
   const sp = request.nextUrl.searchParams;
   const status = (sp.get("status") ?? "").trim();
   const channel = (sp.get("channel") ?? "").trim();
-  const source = (sp.get("source") ?? "").trim();
-  const campaign = (sp.get("campaign") ?? "").trim();
-  const content = (sp.get("content") ?? "").trim();
-  const placement = (sp.get("placement") ?? "").trim();
+  const attributionFilter: AttributionQueryFilter = {};
+  for (const { key } of ATTRIBUTION_FILTERS) {
+    const value = (sp.get(key) ?? "").trim().slice(0, 200);
+    if (value) attributionFilter[key] = value;
+  }
+  const source = attributionFilter.source ?? "";
   const q = (sp.get("q") ?? "").trim().slice(0, 80);
 
   const baseSelect =
@@ -40,11 +62,11 @@ export async function GET(request: NextRequest) {
       query = query.eq("channel", channel);
     }
     if (withUtmCols) {
-      if (campaign) query = query.eq("utm_campaign", campaign);
-      if (content) query = query.eq("utm_content", content);
-      if (placement) query = query.eq("utm_placement", placement);
-      if (source && source !== "__meta_no_utm__" && source !== "__direct__") {
-        query = query.eq("utm_source", source);
+      for (const { key, column } of ATTRIBUTION_FILTERS) {
+        const value = attributionFilter[key];
+        if (value && !(key === "source" && SPECIAL_SOURCES.has(value))) {
+          query = query.eq(column, value);
+        }
       }
     }
     if (q) {
@@ -63,8 +85,10 @@ export async function GET(request: NextRequest) {
     return query;
   };
 
+  let utmSchemaReady = true;
   let res = await buildQuery(true);
   if (res.error && isMissingUtmColumnError(res.error)) {
+    utmSchemaReady = false;
     res = await buildQuery(false);
   }
   if (res.error) {
@@ -87,8 +111,8 @@ export async function GET(request: NextRequest) {
   };
 
   let rows = (res.data ?? []) as unknown as ExportOrderRow[];
-  if (source === "__meta_no_utm__" || source === "__direct__") {
-    rows = rows.filter((o) => extractOrderAttribution(o).sourceBucket === (source === "__meta_no_utm__" ? "meta_no_utm" : "direct"));
+  if ((!utmSchemaReady || SPECIAL_SOURCES.has(source)) && Object.keys(attributionFilter).length) {
+    rows = rows.filter((order) => matchesAttributionFilter(order, attributionFilter));
   }
 
   const headers = [

@@ -1,8 +1,8 @@
 "use client";
 
 import Script from "next/script";
-import { usePathname } from "next/navigation";
-import { useEffect, useRef } from "react";
+import { usePathname, useSearchParams } from "next/navigation";
+import { Suspense, useEffect, useRef } from "react";
 import {
   META_PIXEL_ID,
   captureFbclidFromUrl,
@@ -19,15 +19,26 @@ declare global {
   }
 }
 
+function UtmSearchCapture() {
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const searchString = searchParams?.toString() ?? "";
+
+  useEffect(() => {
+    const fbclid = captureFbclidFromUrl();
+    const utm = captureUtmFromUrl(searchString ? `?${searchString}` : "");
+    syncAttributionCookiesViaHttp(fbclid, utm);
+  }, [pathname, searchString]);
+
+  return null;
+}
+
 export function MetaPixel() {
   const pathname = usePathname();
   const initialPath = useRef(true);
 
   useEffect(() => {
-    const fbclid = captureFbclidFromUrl();
-    const utm = captureUtmFromUrl();
     const externalId = getOrCreateExternalId();
-    syncAttributionCookiesViaHttp(fbclid, utm);
     if (externalId && window.fbq) {
       window.fbq("init", META_PIXEL_ID, { external_id: externalId });
     }
@@ -38,7 +49,12 @@ export function MetaPixel() {
     window.fbq?.("track", "PageView");
   }, [pathname]);
 
-  return <Script id="meta-pixel" strategy="afterInteractive">{`
+  return (
+    <>
+      <Suspense fallback={null}>
+        <UtmSearchCapture />
+      </Suspense>
+      <Script id="meta-pixel" strategy="afterInteractive">{`
     !function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?
     n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;
     n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;
@@ -60,5 +76,7 @@ export function MetaPixel() {
       if(extId){fbq('init','${META_PIXEL_ID}',{external_id:extId});}else{fbq('init','${META_PIXEL_ID}');}
       fbq('track','PageView');
     })();
-  `}</Script>;
+  `}</Script>
+    </>
+  );
 }

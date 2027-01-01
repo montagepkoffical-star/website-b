@@ -1,7 +1,7 @@
 export const UTM_COOKIE_NAME = "mpk_utm_v1";
 export const UTM_TTL_MS = 90 * 86_400_000;
 export const UTM_COOKIE_MAX_AGE_SECONDS = 90 * 24 * 60 * 60;
-const MAX_COOKIE_CHARS = 1400;
+const MAX_COOKIE_CHARS = 2800;
 
 export type UtmTouch = {
   utmSource?: string;
@@ -219,6 +219,82 @@ export function mergeUtmAttribution(
   };
 }
 
+function sameTouchSignals(a?: UtmTouch | null, b?: UtmTouch | null): boolean {
+  if (!a || !b) return false;
+  return (
+    a.utmSource === b.utmSource &&
+    a.utmMedium === b.utmMedium &&
+    a.utmCampaign === b.utmCampaign &&
+    a.utmContent === b.utmContent &&
+    a.utmTerm === b.utmTerm &&
+    a.utmPlacement === b.utmPlacement &&
+    a.adCampaignId === b.adCampaignId &&
+    a.adsetId === b.adsetId &&
+    a.adId === b.adId &&
+    a.landingPath === b.landingPath &&
+    a.referrerHost === b.referrerHost &&
+    a.capturedAt === b.capturedAt
+  );
+}
+
+/**
+ * Merges two persisted UtmAttributionState snapshots (e.g. cookie vs localStorage/client)
+ * in chronological order using `capturedAt`, ensuring an older snapshot never overwrites a newer one.
+ */
+export function mergeUtmStates(
+  primary: UtmAttributionState | undefined,
+  secondary: UtmAttributionState | undefined,
+  nowMs = Date.now(),
+): UtmAttributionState | undefined {
+  const candidates: { touch: UtmTouch; rank: number }[] = [];
+  const push = (t: UtmTouch | undefined, rank: number) => {
+    if (isFreshTouch(t, nowMs)) candidates.push({ touch: t, rank });
+  };
+  push(primary?.firstTouch, 0);
+  push(primary?.lastTouch, 0);
+  push(secondary?.firstTouch, 1);
+  push(secondary?.lastTouch, 1);
+
+  if (candidates.length === 0) return undefined;
+
+  const utmCandidates = candidates.filter((c) => hasUtmSignals(c.touch));
+  if (utmCandidates.length > 0) {
+    const asc = [...utmCandidates].sort(
+      (a, b) => (a.touch.capturedAt ?? 0) - (b.touch.capturedAt ?? 0) || a.rank - b.rank,
+    );
+    const earliestUtm = asc[0].touch;
+    const latestUtm = [...utmCandidates].sort(
+      (a, b) => (b.touch.capturedAt ?? 0) - (a.touch.capturedAt ?? 0) || a.rank - b.rank,
+    )[0].touch;
+
+    const earliestNonUtm = [...candidates]
+      .filter((c) => !hasUtmSignals(c.touch))
+      .sort((a, b) => (a.touch.capturedAt ?? 0) - (b.touch.capturedAt ?? 0) || a.rank - b.rank)[0]
+      ?.touch;
+
+    const firstTouch: UtmTouch = {
+      ...earliestUtm,
+      landingPath: earliestUtm.landingPath ?? earliestNonUtm?.landingPath,
+      referrerHost: earliestUtm.referrerHost ?? earliestNonUtm?.referrerHost,
+    };
+
+    return {
+      firstTouch,
+      lastTouch: latestUtm,
+      updatedAt: Math.max(primary?.updatedAt ?? 0, secondary?.updatedAt ?? 0, nowMs),
+    };
+  }
+
+  const asc = [...candidates].sort(
+    (a, b) => (a.touch.capturedAt ?? 0) - (b.touch.capturedAt ?? 0) || a.rank - b.rank,
+  );
+  return {
+    firstTouch: asc[0].touch,
+    lastTouch: asc[asc.length - 1].touch,
+    updatedAt: Math.max(primary?.updatedAt ?? 0, secondary?.updatedAt ?? 0, nowMs),
+  };
+}
+
 export function sanitizeUtmAttributionState(
   raw: unknown,
   nowMs = Date.now(),
@@ -243,11 +319,17 @@ export function sanitizeUtmAttributionState(
 }
 
 export function serializeUtmCookie(state: UtmAttributionState): string {
-  const full = JSON.stringify(state);
+  // When firstTouch and lastTouch are identical, store only lastTouch to avoid doubling cookie size;
+  // parseUtmCookie / sanitizeUtmAttributionState automatically restores firstTouch = lastTouch.
+  const deduplicated: UtmAttributionState = sameTouchSignals(state.firstTouch, state.lastTouch)
+    ? { lastTouch: state.lastTouch ?? state.firstTouch, updatedAt: state.updatedAt }
+    : state;
+
+  const full = JSON.stringify(deduplicated);
   if (encodeURIComponent(full).length <= MAX_COOKIE_CHARS) {
     return full;
   }
-  // Drop redundant firstTouch if identical or oversized to stay well under cookie size limits.
+  // Drop redundant firstTouch if oversized to stay well under 4KB cookie size limits.
   const compact: UtmAttributionState = {
     lastTouch: state.lastTouch ?? state.firstTouch,
     updatedAt: state.updatedAt,
@@ -429,7 +511,11 @@ export function resolveOrderUtmView(order: OrderUtmRecordInput): ResolvedOrderUt
       (first.utmCampaign !== last.utmCampaign ||
         first.utmSource !== last.utmSource ||
         first.utmContent !== last.utmContent ||
-        first.utmTerm !== last.utmTerm),
+        first.utmTerm !== last.utmTerm ||
+        first.utmPlacement !== last.utmPlacement ||
+        first.adCampaignId !== last.adCampaignId ||
+        first.adsetId !== last.adsetId ||
+        first.adId !== last.adId),
   );
 
   return {

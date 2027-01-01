@@ -5,6 +5,7 @@ import {
   extractUtmTouchFromSearch,
   hasUtmSignals,
   mergeUtmAttribution,
+  mergeUtmStates,
   parseUtmCookie,
   sanitizeUtmAttributionState,
   serializeUtmCookie,
@@ -15,6 +16,7 @@ export function applyUtmCookie(
   request: NextRequest,
   response: NextResponse,
   overrideUtmRaw?: unknown,
+  options?: { skipRequestUrlCapture?: boolean },
 ): UtmAttributionState | undefined {
   const isHttps =
     request.nextUrl.protocol === "https:" ||
@@ -23,26 +25,18 @@ export function applyUtmCookie(
   const existingUtmRaw = request.cookies.get(UTM_COOKIE_NAME)?.value;
   const existingUtm = parseUtmCookie(existingUtmRaw);
   const overrideUtm = overrideUtmRaw ? sanitizeUtmAttributionState(overrideUtmRaw) : undefined;
-  const urlIncoming = extractUtmTouchFromSearch(request.nextUrl.searchParams, {
-    pathname: request.nextUrl.pathname,
-    referrer: request.headers.get("referer") ?? undefined,
-    currentHost: request.nextUrl.host,
-    captureDirectLanding: !existingUtm,
-  });
+  const urlIncoming = options?.skipRequestUrlCapture
+    ? undefined
+    : extractUtmTouchFromSearch(request.nextUrl.searchParams, {
+        pathname: request.nextUrl.pathname,
+        referrer: request.headers.get("referer") ?? undefined,
+        currentHost: request.nextUrl.host,
+        captureDirectLanding: !existingUtm,
+      });
 
   let nextUtm = mergeUtmAttribution(existingUtm, urlIncoming);
-  if (overrideUtm?.lastTouch) {
-    nextUtm = mergeUtmAttribution(nextUtm, overrideUtm.lastTouch);
-    if (
-      overrideUtm.firstTouch &&
-      hasUtmSignals(overrideUtm.firstTouch) &&
-      !hasUtmSignals(nextUtm?.firstTouch)
-    ) {
-      nextUtm = {
-        ...nextUtm,
-        firstTouch: overrideUtm.firstTouch,
-      };
-    }
+  if (overrideUtm) {
+    nextUtm = mergeUtmStates(nextUtm, overrideUtm);
   }
 
   const shouldWriteUtmCookie = Boolean(

@@ -6,6 +6,7 @@ import {
   extractUtmTouchFromSearch,
   hasUtmSignals,
   mergeUtmAttribution,
+  mergeUtmStates,
   parseUtmCookie,
   sanitizeUtmAttributionState,
   serializeUtmCookie,
@@ -107,28 +108,20 @@ export function readUtmAttribution(): UtmAttributionState | undefined {
 
   const fromCookie = parseUtmCookie(readCookie(UTM_COOKIE_NAME), nowMs);
   if (fromStorage && fromCookie) {
-    // Merge cookie into storage so server-captured initial landing UTMs and client UTMs stay unified.
-    const merged = mergeUtmAttribution(fromCookie, fromStorage.lastTouch, nowMs);
-    if (
-      fromStorage.firstTouch &&
-      hasUtmSignals(fromStorage.firstTouch) &&
-      !hasUtmSignals(merged?.firstTouch)
-    ) {
-      return { ...merged, firstTouch: fromStorage.firstTouch };
-    }
-    return merged;
+    // Merge cookie and storage chronologically so newer server-captured UTMs are never overwritten by stale storage.
+    return mergeUtmStates(fromCookie, fromStorage, nowMs);
   }
   return fromStorage ?? fromCookie;
 }
 
-export function captureUtmFromUrl(): {
+export function captureUtmFromUrl(searchOverride?: string): {
   state?: UtmAttributionState;
   hasNewUtm: boolean;
 } {
   if (typeof window === "undefined") return { hasNewUtm: false };
   const nowMs = Date.now();
   const existing = readUtmAttribution();
-  const incoming = extractUtmTouchFromSearch(window.location.search, {
+  const incoming = extractUtmTouchFromSearch(searchOverride ?? window.location.search, {
     pathname: window.location.pathname,
     referrer: document.referrer || undefined,
     currentHost: window.location.host,

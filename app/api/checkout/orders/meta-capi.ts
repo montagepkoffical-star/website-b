@@ -1,7 +1,7 @@
 import {
   UTM_COOKIE_NAME,
   hasUtmSignals,
-  mergeUtmAttribution,
+  mergeUtmStates,
   parseUtmCookie,
   sanitizeUtmAttributionState,
   type UtmAttributionState,
@@ -36,21 +36,15 @@ export function orderUtmContext(request: Request, rawClientUtm?: unknown): UtmAt
   const fromCookie = parseUtmCookie(cookie(request, UTM_COOKIE_NAME, 3500), nowMs);
   const fromClient = sanitizeUtmAttributionState(rawClientUtm, nowMs);
 
-  let merged: UtmAttributionState | undefined;
-  if (fromCookie && fromClient) {
-    merged = mergeUtmAttribution(fromCookie, fromClient.lastTouch, nowMs);
-    if (
-      fromClient.firstTouch &&
-      hasUtmSignals(fromClient.firstTouch) &&
-      !hasUtmSignals(merged?.firstTouch)
-    ) {
-      merged = { ...merged, firstTouch: fromClient.firstTouch };
-    }
-  } else {
-    merged = fromClient ?? fromCookie;
-  }
+  const merged = mergeUtmStates(fromCookie, fromClient, nowMs);
+  if (!merged) return undefined;
+  if (JSON.stringify(merged).length <= 8000) return merged;
 
-  return merged;
+  const lastOnly: UtmAttributionState = {
+    lastTouch: merged.lastTouch ?? merged.firstTouch,
+    updatedAt: merged.updatedAt,
+  };
+  return JSON.stringify(lastOnly).length <= 8000 ? lastOnly : undefined;
 }
 
 export function orderMetaContext(
@@ -99,10 +93,15 @@ export function orderMetaContext(
     return withUtm;
   }
 
-  return {
+  const compactWithUtm = {
     ...base,
     utm: {
       lastTouch: utm.lastTouch,
     },
   };
+  if (JSON.stringify(compactWithUtm).length <= 3950) {
+    return compactWithUtm;
+  }
+
+  return base;
 }

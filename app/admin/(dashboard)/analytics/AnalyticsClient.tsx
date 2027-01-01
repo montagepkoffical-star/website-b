@@ -32,7 +32,7 @@ const DIMENSIONS: { id: AttributionDimension; label: string; noun: string }[] = 
 ];
 
 const RECOMMENDED_META_UTM_TEMPLATE =
-  "utm_source=meta&utm_medium=paid_social&utm_campaign={{campaign.name}}&utm_term={{adset.name}}&utm_content={{ad.name}}&utm_placement={{placement}}&campaign_id={{campaign.id}}&adset_id={{adset.id}}&ad_id={{ad.id}}";
+  "utm_source=meta&utm_medium=paid_social&utm_campaign={{campaign.name}}&utm_id={{campaign.id}}&utm_term={{adset.name}}&utm_content={{ad.name}}&utm_placement={{placement}}&campaign_id={{campaign.id}}&adset_id={{adset.id}}&ad_id={{ad.id}}";
 
 type SortField = "netSalesMinor" | "totalOrders" | "confirmationRatePct" | "cancellationRatePct" | "aovMinor";
 

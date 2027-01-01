@@ -48,9 +48,34 @@ export type ExtractedOrderAttribution = {
   sourceLabel: string;
 };
 
+export type AttributionFilterKey =
+  | "campaign"
+  | "source"
+  | "content"
+  | "placement"
+  | "term"
+  | "medium"
+  | "landing"
+  | "campaignId"
+  | "adsetId"
+  | "adId";
+
 export type AttributionFilterParam = {
-  key: "campaign" | "source" | "content" | "placement";
+  key: AttributionFilterKey;
   value: string;
+};
+
+export type AttributionQueryFilter = {
+  source?: string;
+  campaign?: string;
+  content?: string;
+  placement?: string;
+  term?: string;
+  medium?: string;
+  landing?: string;
+  campaignId?: string;
+  adsetId?: string;
+  adId?: string;
 };
 
 export type AttributionRow = {
@@ -277,7 +302,7 @@ function dimensionDescriptor(
           label: `Campaign ${attr.adCampaignId}`,
           secondaryLabel: attr.utmSource ? `Source: ${attr.utmSource}` : null,
           metaId: `Campaign ID: ${attr.adCampaignId}`,
-          filterParam: null,
+          filterParam: { key: "campaignId", value: attr.adCampaignId },
           isTagged: true,
         };
       }
@@ -286,7 +311,9 @@ function dimensionDescriptor(
         label: attr.hasMetaClick ? "Meta (no UTM)" : "Untagged / Direct",
         secondaryLabel: attr.hasMetaClick ? "Clicked Meta ad without utm_campaign" : null,
         metaId: null,
-        filterParam: attr.hasMetaClick ? { key: "source", value: "__meta_no_utm__" } : null,
+        filterParam: attr.hasMetaClick
+          ? { key: "source", value: "__meta_no_utm__" }
+          : { key: "source", value: "__direct__" },
         isTagged: false,
       };
 
@@ -307,7 +334,7 @@ function dimensionDescriptor(
           label: `Ad ${attr.adId}`,
           secondaryLabel: attr.utmCampaign ? `Campaign: ${attr.utmCampaign}` : null,
           metaId: `Ad ID: ${attr.adId}`,
-          filterParam: null,
+          filterParam: { key: "adId", value: attr.adId },
           isTagged: true,
         };
       }
@@ -316,7 +343,7 @@ function dimensionDescriptor(
         label: attr.hasMetaClick ? "Meta (no utm_content)" : "Untagged / Direct",
         secondaryLabel: null,
         metaId: null,
-        filterParam: null,
+        filterParam: attr.hasMetaClick ? { key: "source", value: "__meta_no_utm__" } : null,
         isTagged: false,
       };
 
@@ -327,7 +354,7 @@ function dimensionDescriptor(
           label: attr.utmTerm,
           secondaryLabel: attr.utmCampaign ? `Campaign: ${attr.utmCampaign}` : null,
           metaId: attr.adsetId ? `Ad Set ID: ${attr.adsetId}` : null,
-          filterParam: attr.utmCampaign ? { key: "campaign", value: attr.utmCampaign } : null,
+          filterParam: { key: "term", value: attr.utmTerm },
           isTagged: true,
         };
       }
@@ -337,7 +364,7 @@ function dimensionDescriptor(
           label: `Ad Set ${attr.adsetId}`,
           secondaryLabel: attr.utmCampaign ? `Campaign: ${attr.utmCampaign}` : null,
           metaId: `Ad Set ID: ${attr.adsetId}`,
-          filterParam: attr.utmCampaign ? { key: "campaign", value: attr.utmCampaign } : null,
+          filterParam: { key: "adsetId", value: attr.adsetId },
           isTagged: true,
         };
       }
@@ -383,7 +410,9 @@ function dimensionDescriptor(
               ? { key: "source", value: "__meta_no_utm__" }
               : attr.sourceBucket === "direct"
                 ? { key: "source", value: "__direct__" }
-                : null,
+                : attr.sourceBucket === "meta_utm"
+                  ? { key: "source", value: "__meta_utm__" }
+                  : null,
         isTagged: attr.sourceBucket === "meta_utm" || attr.sourceBucket === "other_utm",
       };
 
@@ -394,7 +423,7 @@ function dimensionDescriptor(
           label: attr.utmMedium,
           secondaryLabel: attr.utmSource ? `Source: ${attr.utmSource}` : null,
           metaId: null,
-          filterParam: attr.utmSource ? { key: "source", value: attr.utmSource } : null,
+          filterParam: { key: "medium", value: attr.utmMedium },
           isTagged: true,
         };
       }
@@ -414,7 +443,7 @@ function dimensionDescriptor(
           label: attr.landingPath,
           secondaryLabel: attr.utmCampaign ? `Top campaign: ${attr.utmCampaign}` : null,
           metaId: null,
-          filterParam: null,
+          filterParam: { key: "landing", value: attr.landingPath },
           isTagged: Boolean(attr.landingPath && attr.hasUtm),
         };
       }
@@ -588,4 +617,32 @@ export function aggregateAttribution(orders: OrderForAttribution[]): Attribution
     topPlacement: byDimension.placement.find((r) => r.isTagged) ?? null,
     byDimension,
   };
+}
+
+export function matchesAttributionFilter(
+  order: OrderForAttribution,
+  filter: AttributionQueryFilter,
+): boolean {
+  const attr = extractOrderAttribution(order);
+  if (filter.campaign && attr.utmCampaign !== filter.campaign) return false;
+  if (filter.content && attr.utmContent !== filter.content) return false;
+  if (filter.placement && attr.utmPlacement !== filter.placement) return false;
+  if (filter.term && attr.utmTerm !== filter.term) return false;
+  if (filter.medium && attr.utmMedium !== filter.medium) return false;
+  if (filter.landing && attr.landingPath !== filter.landing) return false;
+  if (filter.campaignId && attr.adCampaignId !== filter.campaignId) return false;
+  if (filter.adsetId && attr.adsetId !== filter.adsetId) return false;
+  if (filter.adId && attr.adId !== filter.adId) return false;
+  if (filter.source) {
+    if (filter.source === "__meta_no_utm__") {
+      if (attr.sourceBucket !== "meta_no_utm") return false;
+    } else if (filter.source === "__direct__") {
+      if (attr.sourceBucket !== "direct") return false;
+    } else if (filter.source === "__meta_utm__") {
+      if (attr.sourceBucket !== "meta_utm") return false;
+    } else if (attr.utmSource !== filter.source) {
+      return false;
+    }
+  }
+  return true;
 }

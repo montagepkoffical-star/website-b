@@ -3,6 +3,9 @@ import { Download, X } from "lucide-react";
 import {
   extractOrderAttribution,
   formatPlacementDisplay,
+  matchesAttributionFilter,
+  type AttributionFilterKey,
+  type AttributionQueryFilter,
   type OrderForAttribution,
 } from "@/lib/admin/attribution";
 import { requireAdminForPage } from "@/lib/admin/auth";
@@ -34,23 +37,33 @@ type OrderListRow = OrderForAttribution & {
   created_at: string;
 };
 
+const ATTRIBUTION_FILTERS: { key: AttributionFilterKey; label: string; column: string }[] = [
+  { key: "source", label: "Source", column: "utm_source" },
+  { key: "campaign", label: "Campaign", column: "utm_campaign" },
+  { key: "content", label: "Creative", column: "utm_content" },
+  { key: "placement", label: "Placement", column: "utm_placement" },
+  { key: "term", label: "Ad Set", column: "utm_term" },
+  { key: "medium", label: "Medium", column: "utm_medium" },
+  { key: "landing", label: "Landing Page", column: "landing_path" },
+  { key: "campaignId", label: "Campaign ID", column: "ad_campaign_id" },
+  { key: "adsetId", label: "Ad Set ID", column: "adset_id" },
+  { key: "adId", label: "Ad ID", column: "ad_id" },
+];
+
+const SPECIAL_SOURCES = new Set(["__meta_no_utm__", "__direct__", "__meta_utm__"]);
+
 function buildOrdersHref(params: {
   status?: string;
   q?: string;
   channel?: string;
-  source?: string;
-  campaign?: string;
-  content?: string;
-  placement?: string;
-}) {
+} & AttributionQueryFilter) {
   const sp = new URLSearchParams();
   if (params.status && params.status !== "all") sp.set("status", params.status);
   if (params.q) sp.set("q", params.q);
   if (params.channel && params.channel !== "all") sp.set("channel", params.channel);
-  if (params.source) sp.set("source", params.source);
-  if (params.campaign) sp.set("campaign", params.campaign);
-  if (params.content) sp.set("content", params.content);
-  if (params.placement) sp.set("placement", params.placement);
+  for (const { key } of ATTRIBUTION_FILTERS) {
+    if (params[key]) sp.set(key, params[key]);
+  }
   const qs = sp.toString();
   return qs ? `/admin/orders?${qs}` : "/admin/orders";
 }
@@ -62,11 +75,7 @@ export default async function AdminOrdersPage({
     status?: string;
     q?: string;
     channel?: string;
-    source?: string;
-    campaign?: string;
-    content?: string;
-    placement?: string;
-  }>;
+  } & AttributionQueryFilter>;
 }) {
   const auth = await requireAdminForPage("/admin/orders");
   if (!auth.ok) return null;
@@ -75,10 +84,12 @@ export default async function AdminOrdersPage({
   const activeStatus = STATUS_TABS.some((t) => t.id === sp.status) ? sp.status! : "all";
   const q = (sp.q ?? "").trim().slice(0, 80);
   const channel = sp.channel === "online" || sp.channel === "whatsapp" ? sp.channel : "all";
-  const source = (sp.source ?? "").trim().slice(0, 120);
-  const campaign = (sp.campaign ?? "").trim().slice(0, 160);
-  const content = (sp.content ?? "").trim().slice(0, 160);
-  const placement = (sp.placement ?? "").trim().slice(0, 120);
+  const attributionFilter: AttributionQueryFilter = {};
+  for (const { key } of ATTRIBUTION_FILTERS) {
+    const value = (sp[key] ?? "").trim().slice(0, 200);
+    if (value) attributionFilter[key] = value;
+  }
+  const { source = "", campaign = "" } = attributionFilter;
 
   const supabase = await createSupabaseServerClient();
   const baseCols =
@@ -90,7 +101,7 @@ export default async function AdminOrdersPage({
       .select(withUtmCols ? `${baseCols}, ${ORDER_UTM_SELECT_COLUMNS}` : `${baseCols}, meta_context`)
       .order("created_at", { ascending: false })
       .order("id", { ascending: false })
-      .limit(120);
+      .limit(!withUtmCols || SPECIAL_SOURCES.has(source) ? 1000 : 120);
 
     if (activeStatus !== "all") {
       query = query.eq("status", activeStatus);
@@ -99,11 +110,11 @@ export default async function AdminOrdersPage({
       query = query.eq("channel", channel);
     }
     if (withUtmCols) {
-      if (campaign) query = query.eq("utm_campaign", campaign);
-      if (content) query = query.eq("utm_content", content);
-      if (placement) query = query.eq("utm_placement", placement);
-      if (source && source !== "__meta_no_utm__" && source !== "__direct__") {
-        query = query.eq("utm_source", source);
+      for (const { key, column } of ATTRIBUTION_FILTERS) {
+        const value = attributionFilter[key];
+        if (value && !(key === "source" && SPECIAL_SOURCES.has(value))) {
+          query = query.eq(column, value);
+        }
       }
     }
     if (q) {
@@ -130,19 +141,10 @@ export default async function AdminOrdersPage({
   }
 
   let orders = (ordersRes.data ?? []) as unknown as OrderListRow[];
-  if (source === "__meta_no_utm__" || source === "__direct__") {
-    const targetBucket = source === "__meta_no_utm__" ? "meta_no_utm" : "direct";
-    orders = orders.filter((o) => extractOrderAttribution(o).sourceBucket === targetBucket);
-  } else if (!utmSchemaReady && (campaign || content || placement || source)) {
-    orders = orders.filter((o) => {
-      const attr = extractOrderAttribution(o);
-      if (campaign && attr.utmCampaign !== campaign) return false;
-      if (content && attr.utmContent !== content) return false;
-      if (placement && attr.utmPlacement !== placement) return false;
-      if (source && attr.utmSource !== source) return false;
-      return true;
-    });
+  if ((!utmSchemaReady || SPECIAL_SOURCES.has(source)) && Object.keys(attributionFilter).length) {
+    orders = orders.filter((order) => matchesAttributionFilter(order, attributionFilter));
   }
+  orders = orders.slice(0, 120);
 
   // Gather recent campaign & source options for dropdown filters
   let distinctSources: string[] = [];
@@ -166,14 +168,13 @@ export default async function AdminOrdersPage({
   const exportParams = new URLSearchParams();
   if (activeStatus !== "all") exportParams.set("status", activeStatus);
   if (channel !== "all") exportParams.set("channel", channel);
-  if (source) exportParams.set("source", source);
-  if (campaign) exportParams.set("campaign", campaign);
-  if (content) exportParams.set("content", content);
-  if (placement) exportParams.set("placement", placement);
+  for (const { key } of ATTRIBUTION_FILTERS) {
+    if (attributionFilter[key]) exportParams.set(key, attributionFilter[key]);
+  }
   if (q) exportParams.set("q", q);
   const exportHref = `/api/admin/orders/export${exportParams.toString() ? `?${exportParams.toString()}` : ""}`;
 
-  const hasAttributionChips = Boolean(source || campaign || content || placement || channel !== "all");
+  const hasAttributionChips = Boolean(Object.keys(attributionFilter).length || channel !== "all");
 
   return (
     <>
@@ -201,10 +202,7 @@ export default async function AdminOrdersPage({
                   status: tab.id,
                   q,
                   channel,
-                  source,
-                  campaign,
-                  content,
-                  placement,
+                  ...attributionFilter,
                 })}
                 className="admin-tab"
                 aria-current={activeStatus === tab.id ? "page" : undefined}
@@ -216,8 +214,10 @@ export default async function AdminOrdersPage({
 
           <form method="get" action="/admin/orders" className="admin-filter-controls">
             {activeStatus !== "all" && <input type="hidden" name="status" value={activeStatus} />}
-            {content && <input type="hidden" name="content" value={content} />}
-            {placement && <input type="hidden" name="placement" value={placement} />}
+            {ATTRIBUTION_FILTERS.filter(({ key }) => key !== "source" && key !== "campaign")
+              .map(({ key }) => attributionFilter[key] && (
+                <input key={key} type="hidden" name={key} value={attributionFilter[key]} />
+              ))}
 
             <select
               name="channel"
@@ -242,11 +242,15 @@ export default async function AdminOrdersPage({
                   {s}
                 </option>
               ))}
+              {source && !SPECIAL_SOURCES.has(source) && !distinctSources.includes(source) && (
+                <option value={source}>{source}</option>
+              )}
               <option value="__meta_no_utm__">Meta (no UTM)</option>
+              <option value="__meta_utm__">Meta (tagged)</option>
               <option value="__direct__">Direct / Organic</option>
             </select>
 
-            {distinctCampaigns.length > 0 && (
+            {(distinctCampaigns.length > 0 || campaign) && (
               <select
                 name="campaign"
                 defaultValue={campaign}
@@ -260,6 +264,9 @@ export default async function AdminOrdersPage({
                     {c}
                   </option>
                 ))}
+                {campaign && !distinctCampaigns.includes(campaign) && (
+                  <option value={campaign}>{campaign}</option>
+                )}
               </select>
             )}
 
@@ -288,49 +295,30 @@ export default async function AdminOrdersPage({
             <span style={{ fontSize: 12, color: "var(--admin-muted-fg)" }}>Active filters:</span>
             {channel !== "all" && (
               <Link
-                href={buildOrdersHref({ status: activeStatus, q, source, campaign, content, placement })}
+                href={buildOrdersHref({ status: activeStatus, q, ...attributionFilter })}
                 className="admin-filter-chip"
               >
                 Channel: {channel === "whatsapp" ? "WhatsApp" : "Website"}
                 <X size={12} aria-hidden="true" />
               </Link>
             )}
-            {source && (
-              <Link
-                href={buildOrdersHref({ status: activeStatus, q, channel, campaign, content, placement })}
-                className="admin-filter-chip"
-              >
-                Source: {source === "__meta_no_utm__" ? "Meta (no UTM)" : source === "__direct__" ? "Direct / Organic" : source}
-                <X size={12} aria-hidden="true" />
-              </Link>
-            )}
-            {campaign && (
-              <Link
-                href={buildOrdersHref({ status: activeStatus, q, channel, source, content, placement })}
-                className="admin-filter-chip"
-              >
-                Campaign: {campaign}
-                <X size={12} aria-hidden="true" />
-              </Link>
-            )}
-            {content && (
-              <Link
-                href={buildOrdersHref({ status: activeStatus, q, channel, source, campaign, placement })}
-                className="admin-filter-chip"
-              >
-                Creative: {content}
-                <X size={12} aria-hidden="true" />
-              </Link>
-            )}
-            {placement && (
-              <Link
-                href={buildOrdersHref({ status: activeStatus, q, channel, source, campaign, content })}
-                className="admin-filter-chip"
-              >
-                Placement: {formatPlacementDisplay(placement)}
-                <X size={12} aria-hidden="true" />
-              </Link>
-            )}
+            {ATTRIBUTION_FILTERS.map(({ key, label }) => {
+              const value = attributionFilter[key];
+              if (!value) return null;
+              const remaining = { ...attributionFilter };
+              delete remaining[key];
+              const display = key === "placement" ? formatPlacementDisplay(value)
+                : value === "__meta_no_utm__" ? "Meta (no UTM)"
+                : value === "__meta_utm__" ? "Meta (tagged)"
+                : value === "__direct__" ? "Direct / Organic" : value;
+              return (
+                <Link key={key} href={buildOrdersHref({ status: activeStatus, q, channel, ...remaining })}
+                  className="admin-filter-chip">
+                  {label}: {display}
+                  <X size={12} aria-hidden="true" />
+                </Link>
+              );
+            })}
             <Link
               href={buildOrdersHref({ status: activeStatus, q })}
               className="admin-link-more"

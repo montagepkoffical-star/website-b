@@ -17,20 +17,6 @@ alter table public.orders
   add column if not exists utm_data jsonb;
 
 alter table public.orders
-  drop constraint if exists orders_utm_source_len,
-  drop constraint if exists orders_utm_medium_len,
-  drop constraint if exists orders_utm_campaign_len,
-  drop constraint if exists orders_utm_content_len,
-  drop constraint if exists orders_utm_term_len,
-  drop constraint if exists orders_utm_placement_len,
-  drop constraint if exists orders_ad_campaign_id_len,
-  drop constraint if exists orders_adset_id_len,
-  drop constraint if exists orders_ad_id_len,
-  drop constraint if exists orders_landing_path_len,
-  drop constraint if exists orders_referrer_host_len,
-  drop constraint if exists orders_utm_data_object;
-
-alter table public.orders
   add constraint orders_utm_source_len check (utm_source is null or pg_catalog.length(utm_source) <= 200),
   add constraint orders_utm_medium_len check (utm_medium is null or pg_catalog.length(utm_medium) <= 200),
   add constraint orders_utm_campaign_len check (utm_campaign is null or pg_catalog.length(utm_campaign) <= 200),
@@ -56,27 +42,16 @@ create index if not exists orders_utm_content_created_idx
   on public.orders(utm_content, created_at desc)
   where utm_content is not null;
 
--- Backfill any rolling-deploy orders that stored utm inside meta_context before this migration.
-update public.orders
-set
-  utm_data = meta_context->'utm',
-  utm_source = pg_catalog.left(nullif(pg_catalog.btrim(coalesce(meta_context->'utm'->'lastTouch'->>'utmSource', meta_context->'utm'->>'utmSource')), ''), 200),
-  utm_medium = pg_catalog.left(nullif(pg_catalog.btrim(coalesce(meta_context->'utm'->'lastTouch'->>'utmMedium', meta_context->'utm'->>'utmMedium')), ''), 200),
-  utm_campaign = pg_catalog.left(nullif(pg_catalog.btrim(coalesce(meta_context->'utm'->'lastTouch'->>'utmCampaign', meta_context->'utm'->>'utmCampaign')), ''), 200),
-  utm_content = pg_catalog.left(nullif(pg_catalog.btrim(coalesce(meta_context->'utm'->'lastTouch'->>'utmContent', meta_context->'utm'->>'utmContent')), ''), 200),
-  utm_term = pg_catalog.left(nullif(pg_catalog.btrim(coalesce(meta_context->'utm'->'lastTouch'->>'utmTerm', meta_context->'utm'->>'utmTerm')), ''), 200),
-  utm_placement = pg_catalog.left(nullif(pg_catalog.btrim(coalesce(meta_context->'utm'->'lastTouch'->>'utmPlacement', meta_context->'utm'->>'utmPlacement')), ''), 200),
-  ad_campaign_id = pg_catalog.left(nullif(pg_catalog.btrim(coalesce(meta_context->'utm'->'lastTouch'->>'adCampaignId', meta_context->'utm'->>'adCampaignId')), ''), 120),
-  adset_id = pg_catalog.left(nullif(pg_catalog.btrim(coalesce(meta_context->'utm'->'lastTouch'->>'adsetId', meta_context->'utm'->>'adsetId')), ''), 120),
-  ad_id = pg_catalog.left(nullif(pg_catalog.btrim(coalesce(meta_context->'utm'->'lastTouch'->>'adId', meta_context->'utm'->>'adId')), ''), 120),
-  landing_path = pg_catalog.left(nullif(pg_catalog.btrim(coalesce(meta_context->'utm'->'lastTouch'->>'landingPath', meta_context->'utm'->>'landingPath')), ''), 500),
-  referrer_host = pg_catalog.left(nullif(pg_catalog.btrim(coalesce(meta_context->'utm'->'lastTouch'->>'referrerHost', meta_context->'utm'->>'referrerHost')), ''), 200)
-where utm_data is null
-  and meta_context is not null
-  and pg_catalog.jsonb_typeof(meta_context->'utm') = 'object';
+create index if not exists orders_utm_placement_created_idx
+  on public.orders(utm_placement, created_at desc)
+  where utm_placement is not null;
 
-drop function if exists public.place_order_with_tracking(text, jsonb, jsonb, uuid, bigint, jsonb);
-drop function if exists public.place_order(text, jsonb, jsonb, uuid, bigint);
+create index if not exists orders_ad_campaign_id_created_idx
+  on public.orders(ad_campaign_id, created_at desc)
+  where ad_campaign_id is not null;
+
+-- Existing orders have no historical UTM context to backfill. Keep the original RPC signatures
+-- available during rollout and add seven-argument UTM-aware signatures below.
 
 create or replace function public.place_order(
   p_channel text,
@@ -84,8 +59,8 @@ create or replace function public.place_order(
   p_customer jsonb,
   p_idempotency_key uuid,
   p_expected_total_minor bigint,
-  p_meta_context jsonb default null,
-  p_utm_context jsonb default null
+  p_meta_context jsonb,
+  p_utm_context jsonb
 ) returns jsonb language plpgsql security definer set search_path = '' as $$
 declare
   line jsonb;
@@ -153,7 +128,11 @@ begin
   end if;
 
   if effective_utm is not null then
-    touch := coalesce(effective_utm->'lastTouch', effective_utm->'firstTouch', effective_utm);
+    touch := case
+      when pg_catalog.jsonb_typeof(effective_utm->'lastTouch') = 'object' then effective_utm->'lastTouch'
+      when pg_catalog.jsonb_typeof(effective_utm->'firstTouch') = 'object' then effective_utm->'firstTouch'
+      else effective_utm
+    end;
     if pg_catalog.jsonb_typeof(touch) = 'object' then
       utm_source_text := pg_catalog.left(nullif(pg_catalog.btrim(coalesce(touch->>'utmSource', touch->>'utm_source')), ''), 200);
       utm_medium_text := pg_catalog.left(nullif(pg_catalog.btrim(coalesce(touch->>'utmMedium', touch->>'utm_medium')), ''), 200);
@@ -279,7 +258,7 @@ create or replace function public.place_order_with_tracking(
   p_idempotency_key uuid,
   p_expected_total_minor bigint,
   p_meta_context jsonb,
-  p_utm_context jsonb default null
+  p_utm_context jsonb
 ) returns jsonb language plpgsql security definer set search_path = '' as $$
 begin
   if p_meta_context is null or pg_catalog.jsonb_typeof(p_meta_context) <> 'object'
