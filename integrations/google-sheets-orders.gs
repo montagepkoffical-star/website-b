@@ -9,7 +9,9 @@ const HEADERS = [
   'Order ID', 'Order #', 'Created', 'Channel', 'Status', 'Customer', 'Email',
   'Phone', 'Address line 1', 'Address line 2', 'City', 'Postal code', 'Country',
   'Items', 'Currency', 'Subtotal', 'Discount', 'Total', 'Status updated',
-  'Province / Region', 'External ID', 'Click ID (fbc)', 'Browser ID (fbp)'
+  'Province / Region', 'External ID', 'Click ID (fbc)', 'Browser ID (fbp)',
+  'UTM Source', 'UTM Medium', 'UTM Campaign', 'UTM Content', 'UTM Term',
+  'UTM Placement', 'Campaign ID', 'Ad Set ID', 'Ad ID', 'Landing Path'
 ];
 
 const STATUS_META = {
@@ -171,6 +173,20 @@ function doPost(e) {
           textCell(matchData.fbp || '')
         ]]);
       }
+      if (order.utm_source || order.utm_campaign || order.utm_content || order.utm_term || order.utm_placement || order.ad_campaign_id || order.adset_id || order.ad_id || order.landing_path) {
+        sheet.getRange(rowNum, 24, 1, 10).setValues([[
+          textCell(order.utm_source || ''),
+          textCell(order.utm_medium || ''),
+          textCell(order.utm_campaign || ''),
+          textCell(order.utm_content || ''),
+          textCell(order.utm_term || ''),
+          textCell(order.utm_placement || ''),
+          textCell(order.ad_campaign_id || ''),
+          textCell(order.adset_id || ''),
+          textCell(order.ad_id || ''),
+          textCell(order.landing_path || '')
+        ]]);
+      }
       return respond({ ok: true, updated: true });
     }
     sheet.appendRow([
@@ -185,7 +201,17 @@ function doPost(e) {
       textCell(order.province || ''),
       textCell(matchData.external_id || ''),
       textCell(matchData.fbc || matchData.fbclid || ''),
-      textCell(matchData.fbp || '')
+      textCell(matchData.fbp || ''),
+      textCell(order.utm_source || ''),
+      textCell(order.utm_medium || ''),
+      textCell(order.utm_campaign || ''),
+      textCell(order.utm_content || ''),
+      textCell(order.utm_term || ''),
+      textCell(order.utm_placement || ''),
+      textCell(order.ad_campaign_id || ''),
+      textCell(order.adset_id || ''),
+      textCell(order.ad_id || ''),
+      textCell(order.landing_path || '')
     ]);
     const newStatusCell = sheet.getRange(sheet.getLastRow(), STATUS_COL);
     newStatusCell.setDataValidation(buildStatusValidation_());

@@ -1,7 +1,20 @@
 "use client";
 
+import {
+  UTM_COOKIE_MAX_AGE_SECONDS,
+  UTM_COOKIE_NAME,
+  extractUtmTouchFromSearch,
+  hasUtmSignals,
+  mergeUtmAttribution,
+  parseUtmCookie,
+  sanitizeUtmAttributionState,
+  serializeUtmCookie,
+  type UtmAttributionState,
+} from "@/lib/meta/utm";
+
 export const META_PIXEL_ID = "879231076673243";
 const CLICK_STORAGE_KEY = "meta-click-v1";
+const UTM_STORAGE_KEY = UTM_COOKIE_NAME;
 const EXTERNAL_ID_KEY = "mpk_ext_id";
 const NINETY_DAYS_MS = 90 * 86_400_000;
 const FBCLID_PATTERN = /^[A-Za-z0-9_-]{1,180}$/;
@@ -14,7 +27,12 @@ function readCookie(name: string): string | undefined {
     .split(";")
     .map((part) => part.trim())
     .find((part) => part.startsWith(`${name}=`));
-  return match ? decodeURIComponent(match.slice(name.length + 1)) : undefined;
+  if (!match) return undefined;
+  try {
+    return decodeURIComponent(match.slice(name.length + 1));
+  } catch {
+    return match.slice(name.length + 1);
+  }
 }
 
 function writeCookie(name: string, value: string, maxAgeSeconds: number) {
@@ -71,23 +89,101 @@ export function captureFbclidFromUrl(): string | undefined {
   return fbclid;
 }
 
+export function readUtmAttribution(): UtmAttributionState | undefined {
+  if (typeof window === "undefined") return undefined;
+  const nowMs = Date.now();
+  let fromStorage: UtmAttributionState | undefined;
+  try {
+    const raw =
+      window.localStorage.getItem(UTM_STORAGE_KEY) ||
+      window.sessionStorage.getItem(UTM_STORAGE_KEY) ||
+      "";
+    if (raw) {
+      fromStorage = sanitizeUtmAttributionState(JSON.parse(raw), nowMs);
+    }
+  } catch {
+    // Ignore malformed storage payload.
+  }
+
+  const fromCookie = parseUtmCookie(readCookie(UTM_COOKIE_NAME), nowMs);
+  if (fromStorage && fromCookie) {
+    // Merge cookie into storage so server-captured initial landing UTMs and client UTMs stay unified.
+    const merged = mergeUtmAttribution(fromCookie, fromStorage.lastTouch, nowMs);
+    if (
+      fromStorage.firstTouch &&
+      hasUtmSignals(fromStorage.firstTouch) &&
+      !hasUtmSignals(merged?.firstTouch)
+    ) {
+      return { ...merged, firstTouch: fromStorage.firstTouch };
+    }
+    return merged;
+  }
+  return fromStorage ?? fromCookie;
+}
+
+export function captureUtmFromUrl(): {
+  state?: UtmAttributionState;
+  hasNewUtm: boolean;
+} {
+  if (typeof window === "undefined") return { hasNewUtm: false };
+  const nowMs = Date.now();
+  const existing = readUtmAttribution();
+  const incoming = extractUtmTouchFromSearch(window.location.search, {
+    pathname: window.location.pathname,
+    referrer: document.referrer || undefined,
+    currentHost: window.location.host,
+    nowMs,
+    captureDirectLanding: !existing,
+  });
+
+  const merged = mergeUtmAttribution(existing, incoming, nowMs);
+  if (!merged) return { hasNewUtm: false };
+
+  const serialized = JSON.stringify(merged);
+  try {
+    window.localStorage.setItem(UTM_STORAGE_KEY, serialized);
+  } catch {
+    // Ignore storage quota / privacy mode errors.
+  }
+  try {
+    window.sessionStorage.setItem(UTM_STORAGE_KEY, serialized);
+  } catch {
+    // Ignore storage quota / privacy mode errors.
+  }
+  writeCookie(UTM_COOKIE_NAME, serializeUtmCookie(merged), UTM_COOKIE_MAX_AGE_SECONDS);
+
+  return {
+    state: merged,
+    hasNewUtm: hasUtmSignals(incoming),
+  };
+}
+
 /**
  * Ensures first-party attribution cookies are upgraded to HTTP Set-Cookie headers
  * when arriving via client-side navigation or if cookies were absent on initial render.
  */
-export function syncAttributionCookiesViaHttp(fbclid?: string) {
+export function syncAttributionCookiesViaHttp(
+  fbclid?: string,
+  utm?: { state?: UtmAttributionState; hasNewUtm: boolean },
+) {
   if (typeof window === "undefined") return;
   const hasExt = Boolean(readCookie(EXTERNAL_ID_KEY));
   const hasFbp = Boolean(readCookie("_fbp"));
   const existingFbc = readCookie("_fbc");
+  const hasUtmCookie = Boolean(readCookie(UTM_COOKIE_NAME));
   const needsFbcUpgrade = Boolean(fbclid && (!existingFbc || !existingFbc.endsWith(`.${fbclid}`)));
-  if (hasExt && hasFbp && !needsFbcUpgrade) return;
+  const needsUtmSync = Boolean(utm?.state && (utm.hasNewUtm || !hasUtmCookie));
+  if (hasExt && hasFbp && !needsFbcUpgrade && !needsUtmSync) return;
 
   const externalId = getOrCreateExternalId();
   void fetch("/api/attribution", {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ fbclid: fbclid ?? null, externalId: externalId ?? null }),
+    body: JSON.stringify({
+      fbclid: fbclid ?? null,
+      externalId: externalId ?? null,
+      utm: utm?.state ?? null,
+    }),
     keepalive: true,
     cache: "no-store",
   }).catch(() => undefined);

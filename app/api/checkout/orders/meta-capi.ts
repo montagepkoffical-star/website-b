@@ -1,13 +1,22 @@
-function cookie(request: Request, name: string) {
+import {
+  UTM_COOKIE_NAME,
+  hasUtmSignals,
+  mergeUtmAttribution,
+  parseUtmCookie,
+  sanitizeUtmAttributionState,
+  type UtmAttributionState,
+} from "@/lib/meta/utm";
+
+function cookie(request: Request, name: string, maxEncodedLen = 220) {
   const part = request.headers.get("cookie")?.split(";").map(value => value.trim())
     .find(value => value.startsWith(`${name}=`));
   const raw = part?.slice(name.length + 1);
-  if (!raw || raw.length > 220) return undefined;
+  if (!raw || raw.length > maxEncodedLen) return undefined;
   try {
     const decoded = decodeURIComponent(raw);
-    return decoded.length <= 200 ? decoded : undefined;
+    return decoded.length <= maxEncodedLen ? decoded : undefined;
   } catch {
-    return raw.length <= 200 ? raw : undefined;
+    return raw.length <= maxEncodedLen ? raw : undefined;
   }
 }
 
@@ -22,7 +31,33 @@ type Click = {
   externalId?: unknown;
 };
 
-export function orderMetaContext(request: Request, click?: Click) {
+export function orderUtmContext(request: Request, rawClientUtm?: unknown): UtmAttributionState | undefined {
+  const nowMs = Date.now();
+  const fromCookie = parseUtmCookie(cookie(request, UTM_COOKIE_NAME, 3500), nowMs);
+  const fromClient = sanitizeUtmAttributionState(rawClientUtm, nowMs);
+
+  let merged: UtmAttributionState | undefined;
+  if (fromCookie && fromClient) {
+    merged = mergeUtmAttribution(fromCookie, fromClient.lastTouch, nowMs);
+    if (
+      fromClient.firstTouch &&
+      hasUtmSignals(fromClient.firstTouch) &&
+      !hasUtmSignals(merged?.firstTouch)
+    ) {
+      merged = { ...merged, firstTouch: fromClient.firstTouch };
+    }
+  } else {
+    merged = fromClient ?? fromCookie;
+  }
+
+  return merged;
+}
+
+export function orderMetaContext(
+  request: Request,
+  click?: Click,
+  utm?: UtmAttributionState,
+) {
   const fbclid = typeof click?.fbclid === "string" && /^[A-Za-z0-9_-]{1,180}$/.test(click.fbclid)
     ? click.fbclid : undefined;
   const capturedAt = typeof click?.capturedAt === "number" && Number.isSafeInteger(click.capturedAt)
@@ -37,7 +72,7 @@ export function orderMetaContext(request: Request, click?: Click) {
   const fbp = cookie(request, "_fbp") || clientFbp;
   const fbc = cookie(request, "_fbc") || clientFbc || (fbclid && capturedAt ? `fb.1.${capturedAt}.${fbclid}` : undefined);
 
-  return {
+  const base = {
     userAgent: request.headers.get("user-agent")?.slice(0, 500) || undefined,
     ip: request.headers.get("x-forwarded-for")?.split(",")[0]?.trim().slice(0, 64) || undefined,
     fbp,
@@ -45,5 +80,29 @@ export function orderMetaContext(request: Request, click?: Click) {
     fbclid,
     externalId,
     sourceUrl: new URL("/checkout", process.env.SITE_URL || request.url).toString(),
+  };
+
+  if (!utm?.lastTouch && !utm?.firstTouch) {
+    return base;
+  }
+
+  const withUtm = {
+    ...base,
+    utm: {
+      lastTouch: utm.lastTouch,
+      ...(utm.firstTouch && hasUtmSignals(utm.firstTouch) ? { firstTouch: utm.firstTouch } : {}),
+    },
+  };
+
+  // Keep meta_context strictly below the 4096-byte DB check limit.
+  if (JSON.stringify(withUtm).length <= 3800) {
+    return withUtm;
+  }
+
+  return {
+    ...base,
+    utm: {
+      lastTouch: utm.lastTouch,
+    },
   };
 }

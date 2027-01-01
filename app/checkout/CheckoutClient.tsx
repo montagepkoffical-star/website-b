@@ -11,7 +11,7 @@ import {
   writeClientCart,
 } from "../cart-storage.client";
 import { formatMoney } from "../product-hero/utils";
-import { applyPixelAdvancedMatching, readMetaClickContext } from "../meta-attribution.client";
+import { applyPixelAdvancedMatching, readMetaClickContext, readUtmAttribution } from "../meta-attribution.client";
 import { formatPakistaniPhoneInput, normalizePakistaniPhoneForOrder } from "./phone";
 import "./checkout.css";
 
@@ -181,7 +181,8 @@ export default function CheckoutClient() {
       requestKey.current ??= crypto.randomUUID();
       const lines = readLines(raw ?? readClientCartRaw());
       const click = readMetaClickContext();
-      const response = await fetch("/api/checkout/orders", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ channel, lines, quoteTotalMinor: quote.totalMinor, fields, idempotencyKey: requestKey.current, click }) });
+      const utm = readUtmAttribution();
+      const response = await fetch("/api/checkout/orders", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ channel, lines, quoteTotalMinor: quote.totalMinor, fields, idempotencyKey: requestKey.current, click, utm }) });
       const data = await response.json();
       if (!response.ok) throw new Error(data.message || "Order could not be saved");
       const saved = data as Confirmation;

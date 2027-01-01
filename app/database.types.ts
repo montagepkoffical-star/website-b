@@ -545,8 +545,11 @@ export type Database = {
       }
       orders: {
         Row: {
+          ad_campaign_id: string | null
+          ad_id: string | null
           address_line1: string
           address_line2: string | null
+          adset_id: string | null
           channel: string
           city: string
           confirmed_at: string | null
@@ -560,22 +563,34 @@ export type Database = {
           id: string
           idempotency_key: string
           items_summary: string
+          landing_path: string | null
           meta_context: Json | null
           meta_purchase_claimed_at: string | null
           meta_purchase_sent_at: string | null
           order_number: number
           postal_code: string
           province: string | null
+          referrer_host: string | null
           shipping_minor: number
           status: string
           status_updated_at: string
           subtotal_minor: number
           total_minor: number
+          utm_campaign: string | null
+          utm_content: string | null
+          utm_data: Json | null
+          utm_medium: string | null
+          utm_placement: string | null
+          utm_source: string | null
+          utm_term: string | null
         }
         ComputedFields: never
         Insert: {
+          ad_campaign_id?: string | null
+          ad_id?: string | null
           address_line1: string
           address_line2?: string | null
+          adset_id?: string | null
           channel: string
           city: string
           confirmed_at?: string | null
@@ -589,21 +604,33 @@ export type Database = {
           id?: string
           idempotency_key: string
           items_summary: string
+          landing_path?: string | null
           meta_context?: Json | null
           meta_purchase_claimed_at?: string | null
           meta_purchase_sent_at?: string | null
           order_number?: never
           postal_code: string
           province?: string | null
+          referrer_host?: string | null
           shipping_minor?: number
           status?: string
           status_updated_at?: string
           subtotal_minor: number
           total_minor: number
+          utm_campaign?: string | null
+          utm_content?: string | null
+          utm_data?: Json | null
+          utm_medium?: string | null
+          utm_placement?: string | null
+          utm_source?: string | null
+          utm_term?: string | null
         }
         Update: {
+          ad_campaign_id?: string | null
+          ad_id?: string | null
           address_line1?: string
           address_line2?: string | null
+          adset_id?: string | null
           channel?: string
           city?: string
           confirmed_at?: string | null
@@ -617,17 +644,26 @@ export type Database = {
           id?: string
           idempotency_key?: string
           items_summary?: string
+          landing_path?: string | null
           meta_context?: Json | null
           meta_purchase_claimed_at?: string | null
           meta_purchase_sent_at?: string | null
           order_number?: never
           postal_code?: string
           province?: string | null
+          referrer_host?: string | null
           shipping_minor?: number
           status?: string
           status_updated_at?: string
           subtotal_minor?: number
           total_minor?: number
+          utm_campaign?: string | null
+          utm_content?: string | null
+          utm_data?: Json | null
+          utm_medium?: string | null
+          utm_placement?: string | null
+          utm_source?: string | null
+          utm_term?: string | null
         }
         Relationships: []
       }

@@ -383,7 +383,13 @@ export default function OverviewDashboardClient({
                             #{order.orderNumber}
                           </Link>
                         </td>
-                        <td>{order.customerName}</td>
+                        <td>
+                          <div>{order.customerName}</div>
+                          <small style={{ color: "var(--admin-muted-fg)", fontSize: 11 }}>
+                            {order.sourceLabel}
+                            {order.utmCampaign ? ` · ${order.utmCampaign}` : ""}
+                          </small>
+                        </td>
                         <td className="admin-num admin-tabular" style={{ fontWeight: 600 }}>
                           {formatAdminMoney(order.totalMinor, order.currency)}
                         </td>
@@ -413,7 +419,8 @@ export default function OverviewDashboardClient({
                       </strong>
                     </div>
                     <div style={{ fontSize: 13, color: "var(--admin-muted-fg)" }}>
-                      {order.customerName}
+                      {order.customerName} · {order.sourceLabel}
+                      {order.utmCampaign ? ` (${order.utmCampaign})` : ""}
                     </div>
                     <div className="admin-order-mobile-badges">
                       <StatusBadge meta={getPaymentStatusMeta(order.status)} />
@@ -501,6 +508,90 @@ export default function OverviewDashboardClient({
           )}
         </section>
       </div>
+
+      {/* Campaign & UTM Attribution Snapshot */}
+      {data.attribution && (
+        <section className="admin-card" aria-labelledby="admin-overview-attribution-title">
+          <div className="admin-card-head" style={{ flexWrap: "wrap" }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+              <h2 id="admin-overview-attribution-title" className="admin-card-title">
+                Ad Campaigns &amp; UTM Attribution ({data.range.label})
+              </h2>
+              <span className="admin-pill admin-pill-info admin-tabular">
+                {data.attribution.utmTrackedOrders}/{data.attribution.totalOrders} UTM tracked ({data.attribution.utmCoveragePct}%)
+              </span>
+              <span className="admin-pill admin-pill-success admin-tabular">
+                {data.attribution.utmSalesSharePct}% of net sales
+              </span>
+            </div>
+            <Link href="/admin/analytics" className="admin-link-more">
+              Full UTM report <ChevronRight size={15} aria-hidden="true" />
+            </Link>
+          </div>
+
+          {data.attribution.topCampaigns.length === 0 ? (
+            <div className="admin-empty-state">
+              <strong>No orders in {data.range.label.toLowerCase()}</strong>
+              <p style={{ margin: 0 }}>Orders tagged with UTM parameters will be summarized here.</p>
+            </div>
+          ) : (
+            <div className="admin-table-wrap">
+              <table className="admin-table">
+                <thead>
+                  <tr>
+                    <th>Campaign / Traffic Group</th>
+                    <th className="admin-num">Orders</th>
+                    <th className="admin-num">Confirm %</th>
+                    <th className="admin-num">Net sales</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {data.attribution.topCampaigns.map((camp) => (
+                    <tr key={camp.key}>
+                      <td>
+                        {camp.filterCampaign ? (
+                          <Link
+                            href={`/admin/orders?campaign=${encodeURIComponent(camp.filterCampaign)}`}
+                            className="admin-order-link"
+                          >
+                            {camp.label}
+                          </Link>
+                        ) : (
+                          <span style={{ fontWeight: 500, color: "var(--admin-muted-fg)" }}>{camp.label}</span>
+                        )}
+                        {camp.sourceLabel && (
+                          <small style={{ display: "block", color: "var(--admin-muted-fg)", fontSize: 12 }}>
+                            {camp.sourceLabel}
+                          </small>
+                        )}
+                      </td>
+                      <td className="admin-num admin-tabular">
+                        {camp.totalOrders} ({camp.confirmedOrders} ok)
+                      </td>
+                      <td className="admin-num admin-tabular">
+                        <span
+                          className={`admin-pill ${
+                            camp.confirmationRatePct >= 65
+                              ? "admin-pill-success"
+                              : camp.confirmationRatePct >= 40
+                                ? "admin-pill-warning"
+                                : "admin-pill-danger"
+                          }`}
+                        >
+                          {camp.confirmationRatePct}%
+                        </span>
+                      </td>
+                      <td className="admin-num admin-tabular" style={{ fontWeight: 600 }}>
+                        {formatAdminMoney(camp.netSalesMinor, data.currency)}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
+      )}
     </>
   );
 }

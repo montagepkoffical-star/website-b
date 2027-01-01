@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { extractOrderAttribution, formatPlacementDisplay, type OrderForAttribution } from "@/lib/admin/attribution";
 import { requireAdminForPage } from "@/lib/admin/auth";
 import {
   formatAdminDateTime,
@@ -7,11 +8,33 @@ import {
   getOrderStatusMeta,
   getPaymentStatusMeta,
 } from "@/lib/admin/metrics";
+import { isMissingUtmColumnError, ORDER_UTM_SELECT_COLUMNS } from "@/lib/admin/queries";
+import { resolveOrderUtmView } from "@/lib/meta/utm";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import StatusBadge from "../../../_components/StatusBadge";
 import OrderStatusActions from "./OrderStatusActions";
 
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+type OrderDetailRow = OrderForAttribution & {
+  order_number: number;
+  customer_name: string;
+  customer_email: string;
+  customer_phone: string;
+  address_line1: string;
+  address_line2: string | null;
+  city: string;
+  province: string | null;
+  postal_code: string;
+  country: string;
+  currency: string;
+  subtotal_minor: number;
+  discount_minor: number;
+  shipping_minor: number;
+  created_at: string;
+  confirmed_at: string | null;
+  status_updated_at: string;
+};
 
 export default async function AdminOrderDetailPage({
   params,
@@ -24,12 +47,13 @@ export default async function AdminOrderDetailPage({
   if (!uuidPattern.test(id)) notFound();
 
   const supabase = await createSupabaseServerClient();
-  const [orderRes, itemsRes, trackingRes] = await Promise.all([
+  const baseOrderSelect =
+    "id, order_number, channel, status, customer_name, customer_email, customer_phone, address_line1, address_line2, city, province, postal_code, country, currency, subtotal_minor, discount_minor, shipping_minor, total_minor, created_at, confirmed_at, status_updated_at";
+
+  const [orderPrimaryRes, itemsRes, trackingRes] = await Promise.all([
     supabase
       .from("orders")
-      .select(
-        "id, order_number, channel, status, customer_name, customer_email, customer_phone, address_line1, address_line2, city, province, postal_code, country, currency, subtotal_minor, discount_minor, shipping_minor, total_minor, created_at, confirmed_at, status_updated_at, meta_context",
-      )
+      .select(`${baseOrderSelect}, ${ORDER_UTM_SELECT_COLUMNS}`)
       .eq("id", id)
       .maybeSingle(),
     supabase
@@ -43,8 +67,18 @@ export default async function AdminOrderDetailPage({
       .order("created_at", { ascending: true }),
   ]);
 
-  if (!orderRes.data) notFound();
-  const order = orderRes.data;
+  let orderData = orderPrimaryRes.data as unknown as OrderDetailRow | null;
+  if (orderPrimaryRes.error && isMissingUtmColumnError(orderPrimaryRes.error)) {
+    const fallbackRes = await supabase
+      .from("orders")
+      .select(`${baseOrderSelect}, meta_context`)
+      .eq("id", id)
+      .maybeSingle();
+    orderData = fallbackRes.data as unknown as OrderDetailRow | null;
+  }
+
+  if (!orderData) notFound();
+  const order = orderData;
   const metaCtx = (order.meta_context ?? {}) as {
     fbc?: string;
     fbp?: string;
@@ -53,6 +87,9 @@ export default async function AdminOrderDetailPage({
     ip?: string;
     userAgent?: string;
   };
+  const utmView = resolveOrderUtmView(order);
+  const attrSummary = extractOrderAttribution(order);
+
   const nameWords = order.customer_name.trim().split(/\s+/).filter(Boolean);
   const matchSignals = [
     { label: "Email", ok: Boolean(order.customer_email) },
@@ -69,6 +106,15 @@ export default async function AdminOrderDetailPage({
     { label: "IP & UA", ok: Boolean(metaCtx.ip && metaCtx.userAgent) },
   ];
 
+  const attributionTone =
+    utmView.sourceBucket === "meta_utm"
+      ? "admin-pill-info"
+      : utmView.sourceBucket === "other_utm"
+        ? "admin-pill-success"
+        : utmView.sourceBucket === "meta_no_utm"
+          ? "admin-pill-warning"
+          : "admin-pill-neutral";
+
   return (
     <>
       <div className="admin-page-head">
@@ -83,6 +129,7 @@ export default async function AdminOrderDetailPage({
             <span className="admin-pill admin-pill-neutral">
               {order.channel === "whatsapp" ? "WhatsApp" : "Website"}
             </span>
+            <span className={`admin-pill ${attributionTone}`}>{attrSummary.sourceLabel}</span>
           </div>
           <p className="admin-page-subtitle">Placed {formatAdminDateTime(order.created_at)}</p>
         </div>
@@ -162,7 +209,7 @@ export default async function AdminOrderDetailPage({
         <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
           <section className="admin-card">
             <div className="admin-card-head">
-              <h2 className="admin-card-title">Customer & delivery</h2>
+              <h2 className="admin-card-title">Customer &amp; delivery</h2>
             </div>
             <dl className="admin-kv">
               <div>
@@ -201,6 +248,137 @@ export default async function AdminOrderDetailPage({
                 <dd>{order.country}</dd>
               </div>
             </dl>
+          </section>
+
+          <section className="admin-card" aria-label="Campaign and UTM attribution">
+            <div className="admin-card-head">
+              <h2 className="admin-card-title">Campaign &amp; UTM attribution</h2>
+              <span className={`admin-pill ${attributionTone}`}>
+                {utmView.hasUtm ? "UTM Tracked" : utmView.sourceLabel}
+              </span>
+            </div>
+
+            {!utmView.hasUtm && !utmView.landingPath && !utmView.referrerHost ? (
+              <p style={{ margin: 0, fontSize: 13, color: "var(--admin-muted-fg)" }}>
+                {utmView.hasMetaClick
+                  ? "Meta ad click (fbclid/fbc) was captured, but no utm_* tags were present in the landing URL."
+                  : "No UTM campaign tags captured for this order (direct or untagged visit)."}
+              </p>
+            ) : (
+              <dl className="admin-kv">
+                <div>
+                  <dt>Source</dt>
+                  <dd>{utmView.utmSource ?? utmView.sourceLabel}</dd>
+                </div>
+                {utmView.utmMedium && (
+                  <div>
+                    <dt>Medium</dt>
+                    <dd>{utmView.utmMedium}</dd>
+                  </div>
+                )}
+                {utmView.utmCampaign && (
+                  <div>
+                    <dt>Campaign</dt>
+                    <dd>
+                      <Link
+                        href={`/admin/orders?campaign=${encodeURIComponent(utmView.utmCampaign)}`}
+                        className="admin-order-link"
+                      >
+                        {utmView.utmCampaign}
+                      </Link>
+                    </dd>
+                  </div>
+                )}
+                {utmView.utmTerm && (
+                  <div>
+                    <dt>Ad Set / Term</dt>
+                    <dd>{utmView.utmTerm}</dd>
+                  </div>
+                )}
+                {utmView.utmContent && (
+                  <div>
+                    <dt>Creative / Content</dt>
+                    <dd>
+                      <Link
+                        href={`/admin/orders?content=${encodeURIComponent(utmView.utmContent)}`}
+                        className="admin-order-link"
+                      >
+                        {utmView.utmContent}
+                      </Link>
+                    </dd>
+                  </div>
+                )}
+                {utmView.utmPlacement && (
+                  <div>
+                    <dt>Placement</dt>
+                    <dd>
+                      <Link
+                        href={`/admin/orders?placement=${encodeURIComponent(utmView.utmPlacement)}`}
+                        className="admin-order-link"
+                      >
+                        {formatPlacementDisplay(utmView.utmPlacement)}
+                      </Link>
+                    </dd>
+                  </div>
+                )}
+                {utmView.adCampaignId && (
+                  <div>
+                    <dt>Campaign ID</dt>
+                    <dd className="admin-tabular">{utmView.adCampaignId}</dd>
+                  </div>
+                )}
+                {utmView.adsetId && (
+                  <div>
+                    <dt>Ad Set ID</dt>
+                    <dd className="admin-tabular">{utmView.adsetId}</dd>
+                  </div>
+                )}
+                {utmView.adId && (
+                  <div>
+                    <dt>Ad ID</dt>
+                    <dd className="admin-tabular">{utmView.adId}</dd>
+                  </div>
+                )}
+                {utmView.landingPath && (
+                  <div>
+                    <dt>Landing page</dt>
+                    <dd style={{ wordBreak: "break-all" }}>{utmView.landingPath}</dd>
+                  </div>
+                )}
+                {utmView.referrerHost && (
+                  <div>
+                    <dt>Referrer</dt>
+                    <dd>{utmView.referrerHost}</dd>
+                  </div>
+                )}
+              </dl>
+            )}
+
+            {utmView.hasDifferentFirstTouch && utmView.firstTouch && (
+              <div className="admin-journey-box">
+                <strong>First-touch → Last-touch journey</strong>
+                <div style={{ color: "var(--admin-muted-fg)" }}>
+                  First click:{" "}
+                  <strong style={{ color: "var(--admin-fg)" }}>
+                    {[
+                      utmView.firstTouch.utmSource,
+                      utmView.firstTouch.utmCampaign,
+                      utmView.firstTouch.utmContent,
+                    ]
+                      .filter(Boolean)
+                      .join(" / ")}
+                  </strong>
+                </div>
+                <div style={{ color: "var(--admin-muted-fg)" }}>
+                  Closing click:{" "}
+                  <strong style={{ color: "var(--admin-fg)" }}>
+                    {[utmView.utmSource, utmView.utmCampaign, utmView.utmContent]
+                      .filter(Boolean)
+                      .join(" / ")}
+                  </strong>
+                </div>
+              </div>
+            )}
           </section>
 
           <section className="admin-card">

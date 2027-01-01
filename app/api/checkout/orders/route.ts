@@ -2,7 +2,7 @@ import { after, NextResponse } from "next/server";
 import { catalogConfigured } from "../../../catalog.server";
 import { normalizePakistaniPhoneForOrder } from "../../../checkout/phone";
 import { formatMoney, whatsappUrl } from "../../../product-hero/utils";
-import { orderMetaContext } from "./meta-capi";
+import { orderMetaContext, orderUtmContext } from "./meta-capi";
 import { adminConfig } from "../../orders/supabase-admin";
 import { processTrackingEvents } from "../../orders/event-dispatch/worker";
 
@@ -13,6 +13,7 @@ type OrderInput = {
   idempotencyKey?: unknown;
   quoteTotalMinor?: unknown;
   click?: { fbclid?: unknown; capturedAt?: unknown; fbc?: unknown; fbp?: unknown; externalId?: unknown };
+  utm?: unknown;
 };
 type SavedOrder = { orderId: string; orderNumber: number; totalMinor: number; currency: string };
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -65,19 +66,46 @@ export async function POST(request: Request) {
 
   const admin = adminConfig();
   if (!admin) return NextResponse.json({ message: "Ordering is temporarily unavailable." }, { status: 503 });
-  const response = await fetch(`${base}/rest/v1/rpc/place_order_with_tracking`, {
+
+  const utmContext = orderUtmContext(request, body.utm);
+  const metaContext = orderMetaContext(request, body.click, utmContext);
+  const baseRpcPayload = {
+    p_channel: body.channel,
+    p_lines: body.lines,
+    p_customer: { ...contact, email, phone: customerPhone },
+    p_idempotency_key: body.idempotencyKey,
+    p_expected_total_minor: body.quoteTotalMinor,
+    p_meta_context: metaContext,
+  };
+
+  let response = await fetch(`${base}/rest/v1/rpc/place_order_with_tracking`, {
     method: "POST",
     headers: { apikey: admin.key, "content-type": "application/json" },
     body: JSON.stringify({
-      p_channel: body.channel,
-      p_lines: body.lines,
-      p_customer: { ...contact, email, phone: customerPhone },
-      p_idempotency_key: body.idempotencyKey,
-      p_expected_total_minor: body.quoteTotalMinor,
-      p_meta_context: orderMetaContext(request, body.click),
+      ...baseRpcPayload,
+      p_utm_context: utmContext ?? null,
     }),
     cache: "no-store",
   });
+
+  // Safe rolling-deploy fallback if the DB migration adding p_utm_context has not run yet.
+  if (response.status === 404) {
+    const errBody = await response.json().catch(() => ({})) as { code?: string };
+    if (errBody.code === "PGRST202") {
+      response = await fetch(`${base}/rest/v1/rpc/place_order_with_tracking`, {
+        method: "POST",
+        headers: { apikey: admin.key, "content-type": "application/json" },
+        body: JSON.stringify(baseRpcPayload),
+        cache: "no-store",
+      });
+    } else {
+      return NextResponse.json(
+        { message: "Order could not be saved. Please check your details and try again." },
+        { status: 503, headers: { "cache-control": "no-store" } },
+      );
+    }
+  }
+
   if (!response.ok) {
     const error = await response.json().catch(() => ({})) as { message?: string };
     const changed = error.message === "Order total changed";
@@ -95,4 +123,3 @@ export async function POST(request: Request) {
   return NextResponse.json({ orderId: saved.orderId, orderNumber: saved.orderNumber, totalMinor: saved.totalMinor,
     currency: saved.currency, whatsappUrl: link ?? null }, { headers: { "cache-control": "no-store" } });
 }
-

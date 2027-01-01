@@ -586,8 +586,8 @@ export default function AdminShell({
                 setSearchState("idle");
               }
             }}
-            placeholder="Search order #, customer name/email, product, or category…"
-            aria-label="Search orders, products, and categories"
+            placeholder="Search order #, customer, UTM campaign, product, or category…"
+            aria-label="Search orders, campaigns, products, and categories"
           />
           {searchState === "loading" && <LoaderCircle size={16} aria-label="Searching" />}
           <button
@@ -603,7 +603,7 @@ export default function AdminShell({
         <div className="admin-search-results">
           {searchState === "idle" && (
             <p style={{ margin: "12px 8px", fontSize: 13, color: "var(--admin-muted-fg)" }}>
-              Type an order number (e.g. 1001), customer name, product title, or category.
+              Type an order number (e.g. 1001), customer name, UTM campaign/ad, product title, or category.
             </p>
           )}
           {searchState === "error" && (

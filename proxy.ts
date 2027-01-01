@@ -1,6 +1,7 @@
 import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
 import { applyAttributionCookies } from "./lib/meta/cookies";
+import { applyUtmCookie } from "./lib/meta/utm-cookies";
 import { updateAdminSession } from "./lib/supabase/proxy";
 
 export async function proxy(request: NextRequest) {
@@ -25,6 +26,7 @@ export async function proxy(request: NextRequest) {
     !pathname.startsWith("/_next")
   ) {
     applyAttributionCookies(request, response);
+    applyUtmCookie(request, response);
   }
 
   return response;

@@ -72,6 +72,8 @@ export async function PATCH(
 
   revalidatePath("/admin");
   revalidatePath("/admin/orders");
+  revalidatePath("/admin/analytics");
+  revalidatePath("/admin/customers");
   revalidatePath(`/admin/orders/${id}`);
 
   return NextResponse.json({

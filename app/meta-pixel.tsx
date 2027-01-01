@@ -6,6 +6,7 @@ import { useEffect, useRef } from "react";
 import {
   META_PIXEL_ID,
   captureFbclidFromUrl,
+  captureUtmFromUrl,
   getOrCreateExternalId,
   syncAttributionCookiesViaHttp,
 } from "./meta-attribution.client";
@@ -24,8 +25,9 @@ export function MetaPixel() {
 
   useEffect(() => {
     const fbclid = captureFbclidFromUrl();
+    const utm = captureUtmFromUrl();
     const externalId = getOrCreateExternalId();
-    syncAttributionCookiesViaHttp(fbclid);
+    syncAttributionCookiesViaHttp(fbclid, utm);
     if (externalId && window.fbq) {
       window.fbq("init", META_PIXEL_ID, { external_id: externalId });
     }
