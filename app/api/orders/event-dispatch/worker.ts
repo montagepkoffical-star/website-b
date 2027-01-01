@@ -85,9 +85,24 @@ async function deliver(event: TrackingEvent) {
       ...(process.env.META_TEST_EVENT_CODE ? { test_event_code: process.env.META_TEST_EVENT_CODE } : {}) }),
     signal: AbortSignal.timeout(8000),
   });
-  const result = await response.json().catch(() => ({})) as { events_received?: number };
-  if (!response.ok || result.events_received !== 1) throw new Error(`Meta rejected event: ${response.status}`);
-  await mark(event, { status: "sent", sent_at: new Date().toISOString(), last_error: null });
+  const result = await response.json().catch(() => ({})) as { events_received?: number; fbtrace_id?: string };
+  const responseDetails = {
+    match_keys_sent: Object.entries(data.user_data).filter(([, value]) => value !== undefined && value !== null && value !== "").map(([key]) => key),
+    meta_http_status: response.status,
+    meta_events_received: typeof result.events_received === "number" ? result.events_received : null,
+    meta_trace_id: typeof result.fbtrace_id === "string" ? result.fbtrace_id.slice(0, 100) : null,
+  };
+  if (!response.ok || result.events_received !== 1) {
+    await mark(event, responseDetails).catch(() => undefined);
+    throw new Error(`Meta rejected event: ${response.status}`);
+  }
+  const sentUpdate = { status: "sent", sent_at: new Date().toISOString(), last_error: null };
+  try {
+    await mark(event, { ...responseDetails, ...sentUpdate });
+  } catch {
+    // Keep delivery safe while the additive health migration is being applied.
+    await mark(event, sentUpdate);
+  }
   return "sent";
 }
 

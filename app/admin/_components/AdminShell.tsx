@@ -33,7 +33,8 @@ const NAV_ITEMS = [
   { href: "/admin/products", label: "Products", icon: Package },
   { href: "/admin/categories", label: "Categories", icon: Tag },
   { href: "/admin/customers", label: "Customers", icon: Users },
-  { href: "/admin/analytics", label: "Analytics", icon: BarChart3 },
+  { href: "/admin/analytics", label: "Analytics", icon: BarChart3, exact: true },
+  { href: "/admin/analytics/meta-events", label: "Meta Event Health", icon: BarChart3 },
   { href: "/admin/settings", label: "Settings", icon: Settings },
 ];
 
@@ -43,6 +44,7 @@ function routeBreadcrumb(pathname: string): string {
   if (pathname.startsWith("/admin/products")) return "Products";
   if (pathname.startsWith("/admin/categories")) return "Categories";
   if (pathname.startsWith("/admin/customers")) return "Customers";
+  if (pathname.startsWith("/admin/analytics/meta-events")) return "Meta Event Health";
   if (pathname.startsWith("/admin/analytics")) return "Analytics";
   if (pathname.startsWith("/admin/settings")) return "Settings";
   return "Overview";

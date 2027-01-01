@@ -3,6 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import {
+  Activity,
   ArrowDownUp,
   Check,
   CircleAlert,
@@ -184,6 +185,7 @@ export default function AnalyticsClient({
         </div>
 
         <div style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center" }}>
+          <Link href="/admin/analytics/meta-events" className="admin-btn-secondary">Meta Event Health <Activity size={15} /></Link>
           <button
             type="button"
             className="admin-btn-secondary"
