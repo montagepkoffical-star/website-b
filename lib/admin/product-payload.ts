@@ -1,4 +1,4 @@
-import { revalidatePath } from "next/cache";
+import { revalidatePath, revalidateTag } from "next/cache";
 
 export const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export const SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
@@ -156,6 +156,7 @@ export function parseProductInput(
 }
 
 export function revalidateCatalogPaths(slugs: string[], productId?: string) {
+  revalidateTag("catalog", { expire: 0 });
   revalidatePath("/", "layout");
   revalidatePath("/");
   revalidatePath("/products");

@@ -1,4 +1,5 @@
 import "server-only";
+import { cacheLife, cacheTag } from "next/cache";
 import { sanitizeWhatsappUrl } from "./product-hero/utils";
 import type { ProductExtraDetail, ProductHeroData } from "./product-hero/types";
 import { STORE_QUANTITY_BREAKS } from "./quantity-break/pricing";
@@ -122,6 +123,9 @@ function buildProductCards(
   });
 }
 export async function getPublishedProduct(slug: string): Promise<{ hero: ProductHeroData; id: string } | null> {
+  "use cache";
+  cacheLife({ stale: 60, revalidate: 60, expire: 900 });
+  cacheTag("catalog");
   const rows = await read<ProductRow>("products", {
     slug: `eq.${slug}`,
     select: "id,slug,name,short_description,description,card_attribute,brand,extra_details,currency,shipping_profile_id,seo_title,seo_description",
@@ -167,7 +171,7 @@ export async function getPublishedProduct(slug: string): Promise<{ hero: Product
   const mediaIdsForVariant = (variantId: string): string[] => {
     const specific = validMedia
       .filter(m => m.variant_id === variantId)
-      .sort((a, b) => Number(b.media_type === "image" && b.is_primary) - Number(a.media_type === "image" && a.is_primary) || Number(b.is_primary) - Number(a.is_primary) || a.sort_order - b.sort_order);
+      .sort((a, b) => Number(b.media_type === "video") - Number(a.media_type === "video") || Number(b.is_primary) - Number(a.is_primary) || a.sort_order - b.sort_order);
     if (!specific.length) return [];
     const specificIds = new Set(specific.map(m => m.id));
     const specificUrls = new Set(specific.map(m => catalogMediaUrl(m)));
@@ -225,6 +229,9 @@ export async function getPublishedProduct(slug: string): Promise<{ hero: Product
   return { hero, id: product.id };
 }
 export async function getRecommendedProducts(sourceId: string, currency: string, limit = 8): Promise<CardData[]> {
+  "use cache";
+  cacheLife({ stale: 60, revalidate: 60, expire: 900 });
+  cacheTag("catalog");
   const [relations, sourceCategories] = await Promise.all([
     read<{ related_product_id: string; priority: number }>("product_relations", { product_id: `eq.${sourceId}`, relation_type: "eq.alternative", select: "related_product_id,priority", order: "priority.asc,related_product_id.asc" }),
     read<{ category_id: string }>("product_categories", { product_id: `eq.${sourceId}`, select: "category_id" }),
@@ -261,6 +268,9 @@ export async function getCatalogProducts(limit = 30): Promise<CardData[]> {
   return buildProductCards(products, variants, media, options, profileMap, true);
 }
 export async function getNavigationData(): Promise<NavigationData> {
+  "use cache";
+  cacheLife({ stale: 60, revalidate: 60, expire: 900 });
+  cacheTag("catalog");
   if (!catalogConfigured()) return { brand: "MONTAGEPK", categories: [], features: [], products: [], hasFeatured: false };
   const [categories, settings, cards, memberships, announcements] = await Promise.all([
     read<{ id: string; slug: string; name: string; parent_id: string | null }>("categories", { select: "id,slug,name,parent_id", order: "sort_order.asc,name.asc" }),
