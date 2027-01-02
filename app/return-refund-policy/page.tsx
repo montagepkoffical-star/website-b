@@ -5,7 +5,7 @@ import "../policies.css";
 export const metadata: Metadata = {
   title: "Return & Refund Policy | MONTAGEPK",
   description:
-    "Review Montage PK's 7-day return eligibility, non-refundable sale items, damaged product reporting within 48 hours, and refund process.",
+    "Wrong or damaged item? Report it within 48 hours of delivery for a full refund. Read Montage PK's return and refund terms.",
   alternates: { canonical: "/return-refund-policy" },
 };
 
@@ -23,15 +23,15 @@ export default function ReturnRefundPolicyPage() {
 
       <div className="policy-intro">
         <p>
-          At Montage PK, customer satisfaction is our priority. We want you to be happy with your
-          purchase. If you are not completely satisfied with your order, please review our return
-          and refund policy below.
+          If you receive a wrong or damaged item, tell us within 48 hours of delivery. Once we
+          verify the issue, we will refund the full amount paid for the affected item. This guarantee
+          applies even if you bought it on sale or with a discount. The terms for other returns are below.
         </p>
       </div>
 
       <div className="policy-sections">
         <section className="policy-section">
-          <h2>1. Return Eligibility</h2>
+          <h2>1. Standard Return Eligibility</h2>
           <ul>
             <li>Products can be returned within 7 days of receiving your order.</li>
             <li>Items must be unused, unworn, unwashed, and in their original condition.</li>
@@ -40,22 +40,22 @@ export default function ReturnRefundPolicyPage() {
               (if applicable).
             </li>
             <li>
-              Products showing signs of use, damage, alteration, or washing will not be accepted for
-              return.
+              Standard returns do not cover items showing signs of use, alteration, or washing. The
+              wrong or damaged item guarantee in section 4 is separate from these conditions.
             </li>
           </ul>
         </section>
 
         <section className="policy-section">
-          <h2>2. Non-Refundable Sale Items</h2>
+          <h2>2. Sale and Promotional Items</h2>
           <ul>
             <li>
-              All products purchased on sale, discount, or promotional offers are strictly
-              non-refundable.
+              Sale, discounted, and promotional items are not eligible for a standard return or
+              exchange because of a change of mind.
             </li>
             <li>
-              Sale items are not eligible for refunds or exchanges, except where required by
-              applicable law.
+              If a sale or promotional item arrives wrong or damaged, the 48-hour full-refund
+              guarantee in section 4 still applies.
             </li>
           </ul>
         </section>
@@ -63,32 +63,37 @@ export default function ReturnRefundPolicyPage() {
         <section className="policy-section">
           <h2>3. Refund Policy</h2>
           <ul>
-            <li>Refunds are applicable only to eligible products purchased at their regular price.</li>
+            <li>Standard returns apply to eligible products purchased at their regular price.</li>
             <li>
-              Once the returned product is received and inspected, we will notify you whether your
+              Once a standard return is received and inspected, we will notify you whether the
               refund has been approved or rejected.
             </li>
             <li>Approved refunds will be processed through the agreed refund method.</li>
-            <li>Original shipping and delivery charges are non-refundable.</li>
+            <li>
+              Original shipping and delivery charges are not refunded for a standard return. For a
+              verified wrong or damaged item reported within 48 hours, we refund the full amount
+              paid for that item, including any delivery charge paid for it.
+            </li>
           </ul>
         </section>
 
         <section className="policy-section">
-          <h2>4. Damaged or Defective Products</h2>
+          <h2>4. Wrong or Damaged Items: 48-Hour Money-Back Guarantee</h2>
           <p>
-            If you receive a damaged or defective product, please email us at{" "}
+            If you receive a wrong, damaged, or defective item, email us within 48 hours of delivery at{" "}
             <a href="mailto:montagepkofficial@gmail.com">
               <strong>montagepkofficial@gmail.com</strong>
-            </a>{" "}
-            with clear pictures of the product showing the damage.
+            </a>.
           </p>
-          <p>Please include your order number and a brief description of the issue.</p>
+          <p>Include your order number, a brief description, and clear photos of the item and the issue.</p>
           <p>
-            Our team will review your complaint. If the product is verified as damaged or defective
-            and your claim is eligible, we will issue a refund.
+            Once we verify that the wrong or damaged item was delivered, we will refund the full
+            amount paid for the affected item, including any delivery charge paid for it. This applies
+            to regular-price, sale, discounted, and promotional orders.
           </p>
           <p>
-            Please report any damaged or defective products within 48 hours of receiving your order.
+            We will guide you through any return needed. If we ask you to return the wrong or damaged
+            item, we will cover its return shipping cost.
           </p>
         </section>
 
@@ -112,8 +117,8 @@ export default function ReturnRefundPolicyPage() {
           <h2>6. Return Shipping</h2>
           <ul>
             <li>
-              Customers are responsible for return shipping charges unless the return is due to a
-              verified mistake on our part, such as receiving an incorrect or defective product.
+              Customers are responsible for return shipping on standard returns. If we ask you to
+              return a verified wrong or damaged item reported within 48 hours, we cover that cost.
             </li>
             <li>
               We recommend using a trackable courier service, as Montage PK will not be responsible

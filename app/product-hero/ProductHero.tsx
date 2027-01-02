@@ -13,7 +13,7 @@ import ProductOptions from "./ProductOptions";
 import PurchaseActions, { type PurchaseIntent } from "./PurchaseActions";
 import type { ProductExtraDetail, ProductHeroData, ProductMedia, ProductVariant } from "./types";
 import { discountPercent, formatMoney, resolveVariant } from "./utils";
-import { OrderProgress, PriceFeedbackLink, type SocialStats } from "../products/[slug]/ProductSocial";
+import { OrderProgress, PriceFeedbackLink, RefundGuarantee, type SocialStats } from "../products/[slug]/ProductSocial";
 
 const highlightIcons = { cold: Snowflake, hot: Flame, leaf: Leaf };
 const serviceIcons = { delivery: Truck, returns: RotateCcw, payment: ShieldCheck };
@@ -396,6 +396,7 @@ export default function ProductHero({
             )}
           </section>
 
+          <RefundGuarantee placement="mobile" />
           <PriceFeedbackLink slug={slug} placement="mobile" />
 
           <PurchaseActions
@@ -405,6 +406,7 @@ export default function ProductHero({
             footerVisible={footerVisible}
             identity={stickyIdentity}
           />
+          <RefundGuarantee placement="desktop" />
           <PriceFeedbackLink slug={slug} placement="desktop" />
 
           {error && (

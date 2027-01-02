@@ -12,6 +12,26 @@
 .order-progress-track { height: 9px; overflow: hidden; margin: 12px 0 7px; border: 1px solid #171717; border-radius: 99px; background: #fff; }
 .order-progress-track span { display: block; height: 100%; background: #087b4b; transition: width .4s ease; }
 
+.refund-guarantee {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 16px;
+  border: 1px solid #171717;
+  border-radius: 12px;
+  background: #fff;
+  color: #171717;
+  text-decoration: none;
+}
+.refund-guarantee:hover { border-color: #087b4b; }
+.refund-guarantee:focus-visible { outline: 2px solid #087b4b; outline-offset: 3px; }
+.refund-guarantee-icon { display: grid; place-items: center; flex: none; width: 39px; height: 39px; border: 1px solid #171717; border-radius: 10px; color: #087b4b; }
+.refund-guarantee-copy { display: grid; flex: 1; min-width: 0; gap: 3px; }
+.refund-guarantee-copy strong { color: #087b4b; font-size: 14px; line-height: 1.2; }
+.refund-guarantee-copy small { color: #404040; font-size: 12px; line-height: 1.35; }
+.refund-guarantee-policy { flex: none; color: #171717; font-size: 12px; font-weight: 800; text-decoration: underline; text-underline-offset: 2px; }
+.refund-guarantee-mobile { display: none; }
+
 .price-feedback-link {
   display: flex;
   justify-content: space-between;
@@ -74,6 +94,11 @@
 .review-code button { border: 0; background: transparent; color: #087b4b; font-weight: 800; text-decoration: underline; cursor: pointer; }
 
 @media (max-width: 767px) {
+  .refund-guarantee-desktop { display: none; }
+  .refund-guarantee-mobile { display: flex; order: 2; margin: 0 var(--semantic-space-inline); }
+  .refund-guarantee { gap: 10px; padding: 12px; }
+  .refund-guarantee-icon { width: 35px; height: 35px; }
+  .refund-guarantee-policy { align-self: flex-end; }
   .price-feedback-desktop { display: none; }
   .price-feedback-mobile { display: flex; order: 2; margin: 0 var(--semantic-space-inline); }
   .price-feedback-link { gap: 10px; padding: 13px 14px; }

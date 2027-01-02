@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
+import { ShieldCheck } from "lucide-react";
 import "./product-social.css";
 
 export type SocialStats = { todayOrders: number; lifetimeOrders: number; reviewCount: number; rewardedReviews: number };
@@ -13,6 +14,9 @@ export function OrderProgress({stats}: {stats:SocialStats}) {
 }
 export function PriceFeedbackLink({slug,placement}: {slug:string;placement:"desktop"|"mobile"}) {
   return <Link className={`price-feedback-link price-feedback-${placement}`} href={`/products/${encodeURIComponent(slug)}/price-feedback`}><span className="price-feedback-copy"><strong>Price holding you back?</strong><small>Tell us why to claim your offer</small></span><span className="price-feedback-value"><strong>15%</strong><small>OFF</small></span></Link>;
+}
+export function RefundGuarantee({placement}: {placement:"desktop"|"mobile"}) {
+  return <Link className={`refund-guarantee refund-guarantee-${placement}`} href="/return-refund-policy"><span className="refund-guarantee-icon"><ShieldCheck size={25} aria-hidden /></span><span className="refund-guarantee-copy"><strong>48-hour money-back guarantee</strong><small>Wrong or damaged item? Report it within 48 hours for a full refund.</small></span><span className="refund-guarantee-policy">Policy</span></Link>;
 }
 export default function ProductSocial({productId,slug,stats,reviews}: {productId:string;slug:string;stats:SocialStats;reviews:PublicReview[]}) {
   const router=useRouter();
