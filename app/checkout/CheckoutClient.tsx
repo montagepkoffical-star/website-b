@@ -2,6 +2,8 @@
 
 import { Check, CheckCircle2, CircleAlert, Copy, LoaderCircle, PhoneCall, X } from "lucide-react";
 import Link from "next/link";
+import Image from "next/image";
+import DeliveryDetails from "./DeliveryDetails";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   cartLinesFromRaw as readLines,
@@ -13,10 +15,11 @@ import {
 import { formatMoney } from "../product-hero/utils";
 import { tagClarityOrder, trackClarityEvent } from "../clarity.client";
 import { applyPixelAdvancedMatching, readMetaClickContext, readUtmAttribution } from "../meta-attribution.client";
-import { formatPakistaniPhoneInput, normalizePakistaniPhoneForOrder } from "./phone";
+import { formatPakistaniNationalPhoneInput, normalizePakistaniPhoneForOrder } from "./phone";
 import "./checkout.css";
 
 type Line = {
+  image?: { src: string; alt: string; width: number; height: number } | null;
   productId?: string;
   variantId: string;
   quantity: number;
@@ -64,6 +67,7 @@ export default function CheckoutClient() {
   const [error, setError] = useState("");
   const [validationAttempted, setValidationAttempted] = useState(false);
   const [validationError, setValidationError] = useState("");
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [processing, setProcessing] = useState<"online" | "whatsapp" | null>(null);
   const [confirmation, setConfirmation] = useState<Confirmation | null>(null);
   const [modalOpen, setModalOpen] = useState(false);
@@ -149,7 +153,7 @@ export default function CheckoutClient() {
     const rawValue = input.value;
     const selectionStart = input.selectionStart ?? rawValue.length;
     const digitsBeforeCursor = rawValue.slice(0, selectionStart).replace(/\D/g, "").length;
-    const formatted = formatPakistaniPhoneInput(rawValue);
+    const formatted = formatPakistaniNationalPhoneInput(rawValue);
     setPhoneInput(formatted);
     input.setCustomValidity("");
     requestAnimationFrame(() => {
@@ -172,7 +176,9 @@ export default function CheckoutClient() {
       field.setCustomValidity(field.required && !field.value.trim() ? "This field is required." : "");
     }
     setValidationAttempted(true);
-    const firstInvalid = fields.find(field => !field.checkValidity());
+    const invalid = fields.filter(field => !field.checkValidity());
+    setFieldErrors(Object.fromEntries(invalid.map(field => [field.name, field.validity.valueMissing || !field.value.trim() ? "This field is required." : field.name === "email" ? "Enter a valid email address." : field.name === "phone" ? "Enter a valid Pakistani mobile number." : "Check this field."])));
+    const firstInvalid = invalid[0];
     if (firstInvalid) {
       setValidationError("Complete the highlighted fields to place your order.");
       requestAnimationFrame(() => {
@@ -189,6 +195,7 @@ export default function CheckoutClient() {
     const field = event.target;
     if (!(field instanceof HTMLInputElement || field instanceof HTMLSelectElement) || !field.closest(".checkout-fields")) return;
     field.setCustomValidity(field.required && !field.value.trim() ? "This field is required." : "");
+    setFieldErrors(previous => ({ ...previous, [field.name]: field.validity.valid ? "" : field.validationMessage }));
     if (event.currentTarget.checkValidity()) setValidationError("");
   }
   async function submit(event: React.FormEvent<HTMLFormElement>, channel: "online" | "whatsapp") {
@@ -197,18 +204,19 @@ export default function CheckoutClient() {
     const form = event.currentTarget;
     if (!validateForm(form)) return;
     const fields = Object.fromEntries(new FormData(form).entries());
-    const normalizedPhone = normalizePakistaniPhoneForOrder(typeof fields.phone === "string" ? fields.phone : "");
+    fields.fullName = `${String(fields.firstName).trim()} ${String(fields.lastName).trim()}`;
+    const normalizedPhone = normalizePakistaniPhoneForOrder(typeof fields.phone === "string" ? `+92${fields.phone}` : "");
     if (!normalizedPhone) {
       const phoneField = form.elements.namedItem("phone");
       if (phoneField instanceof HTMLInputElement) {
-        phoneField.setCustomValidity("Enter your Pakistani mobile number in 0313-9313848 format");
+        phoneField.setCustomValidity("Enter your Pakistani mobile number like 313-9313848");
         setValidationError("Enter a Pakistani mobile number in the highlighted field.");
         requestAnimationFrame(() => {
           phoneField.scrollIntoView({ behavior: "smooth", block: "center" });
           phoneField.focus({ preventScroll: true });
         });
       } else {
-        setError("Enter your Pakistani mobile number in 0313-9313848 format.");
+        setError("Enter your Pakistani mobile number like 313-9313848.");
       }
       return;
     }
@@ -328,31 +336,24 @@ export default function CheckoutClient() {
           {validationError && <div className="checkout-validation-error" role="alert"><CircleAlert size={20} aria-hidden /><span>{validationError}</span></div>}
           <div className="checkout-grid">
             <div className="checkout-main">
-              <section>
+              <section className="checkout-order-card">
                 <div className="checkout-section-head">
-                  <h2>Your items ({count})</h2>
+                  <h2>Your order <span className="checkout-item-count">{count} item{count === 1 ? "" : "s"}</span></h2>
                   <Link href="/products">Continue shopping</Link>
                 </div>
                 {quote.lines.map(line => {
-                  const variantLabel = [line.variant, line.variantSubtitle].filter(Boolean).join(" · ");
+                  const variantLabel = line.variant || line.variantSubtitle;
                   const unitsText = formatTotalUnits(line);
                   return (
                     <div className="checkout-line" key={line.variantId}>
+                      <div className="checkout-thumbnail">{line.image ? <Image src={line.image.src} alt={line.image.alt} width={line.image.width} height={line.image.height} sizes="96px" /> : <span aria-hidden="true">□</span>}</div>
                       <div className="checkout-line-copy">
                         <Link href={line.slug ? `/products/${line.slug}` : "/products"}>
                           <strong>{line.name}</strong>
                         </Link>
                         {variantLabel && <span>{variantLabel}</span>}
-                        {(unitsText || line.sku || line.freeDelivery) && (
-                          <div className="checkout-line-meta">
-                            {unitsText && <span>{unitsText}</span>}
-                            {line.sku && <span>SKU: {line.sku}</span>}
-                            {line.freeDelivery && <span className="checkout-line-delivery">Free delivery</span>}
-                          </div>
-                        )}
-                        <small className={line.available ? "checkout-stock" : "checkout-error-text"}>
-                          {line.available ? "In stock" : "Unavailable at this quantity"}
-                        </small>
+                        {!variantLabel && unitsText && <span>{unitsText}</span>}
+                        {!line.available && <small className="checkout-error-text">Unavailable at this quantity</small>}
                       </div>
                       <div className="checkout-qty">
                         <button type="button" aria-label={`Decrease ${line.name} quantity`} disabled={processing !== null || loading} onClick={() => update(line.variantId, line.quantity - 1)}>−</button>
@@ -370,79 +371,7 @@ export default function CheckoutClient() {
                 })}
               </section>
 
-              <section>
-                <h2>Contact information</h2>
-                <div className="checkout-fields">
-                  <label>
-                    Email address <span>*</span>
-                    <input name="email" type="email" autoComplete="email" maxLength={254} required disabled={processing !== null} />
-                  </label>
-                  <label>
-                    Phone number <span>*</span>
-                    <div className="checkout-phone-group">
-                      <span className="checkout-phone-code" aria-hidden="true">+92</span>
-                      <input
-                        name="phone"
-                        type="tel"
-                        inputMode="numeric"
-                        autoComplete="tel-national"
-                        value={phoneInput}
-                        onChange={handlePhoneChange}
-                        minLength={12}
-                        maxLength={12}
-                        pattern="03[0-9]{2}-[0-9]{7}"
-                        placeholder="0313-9313848"
-                        title="Enter a Pakistani mobile number like 0313-9313848"
-                        required
-                        disabled={processing !== null}
-                      />
-                    </div>
-                  </label>
-                </div>
-              </section>
-
-              <section>
-                <h2>Delivery address</h2>
-                <div className="checkout-fields">
-                  <label className="wide">
-                    Full name <span>*</span>
-                    <input name="fullName" autoComplete="name" maxLength={120} required disabled={processing !== null} />
-                  </label>
-                  <label className="wide">
-                    Street address <span>*</span>
-                    <input name="street" autoComplete="address-line1" maxLength={200} required disabled={processing !== null} />
-                  </label>
-                  <label>
-                    City <span>*</span>
-                    <input name="city" autoComplete="address-level2" maxLength={100} required disabled={processing !== null} />
-                  </label>
-                  <label>
-                    Province / Region <span>*</span>
-                    <select name="province" autoComplete="address-level1" required disabled={processing !== null} defaultValue="">
-                      <option value="" disabled>Select province…</option>
-                      <option value="Punjab">Punjab</option>
-                      <option value="Sindh">Sindh</option>
-                      <option value="Khyber Pakhtunkhwa">Khyber Pakhtunkhwa</option>
-                      <option value="Islamabad Capital Territory">Islamabad Capital Territory</option>
-                      <option value="Balochistan">Balochistan</option>
-                      <option value="Azad Kashmir">Azad Kashmir</option>
-                      <option value="Gilgit-Baltistan">Gilgit-Baltistan</option>
-                    </select>
-                  </label>
-                  <label>
-                    Postal code (optional)
-                    <input name="postalCode" autoComplete="postal-code" maxLength={30} disabled={processing !== null} />
-                  </label>
-                  <label>
-                    Country / Region <span>*</span>
-                    <input name="country" autoComplete="country-name" maxLength={100} defaultValue="Pakistan" required disabled={processing !== null} />
-                  </label>
-                  <label className="wide checkout-wide-mobile">
-                    Apartment, floor or other details
-                    <input name="address2" autoComplete="address-line2" maxLength={200} disabled={processing !== null} />
-                  </label>
-                </div>
-              </section>
+              <DeliveryDetails disabled={processing !== null} phoneInput={phoneInput} onPhoneChange={handlePhoneChange} errors={fieldErrors} />
             </div>
 
             <aside className="checkout-summary">
