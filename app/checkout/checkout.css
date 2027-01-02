@@ -156,3 +156,6 @@
 .checkout-total-discounted{padding:16px 12px!important;border:1px solid var(--semantic-content-green)!important;border-radius:10px;background:var(--semantic-surface-in-cart);color:var(--semantic-content-green)}
 .checkout-before-coupon{display:block;color:var(--semantic-content-secondary);font-size:13px;font-weight:400;margin-bottom:4px}
 .checkout-coupon-entry button:disabled{opacity:.5;cursor:not-allowed}
+.checkout-coupon-error{display:flex;align-items:flex-start;gap:8px;margin:10px 0 0;color:var(--semantic-content-error);font-size:14px;line-height:1.5}
+.checkout-coupon-error svg{flex:none;margin-top:2px}
+.checkout-coupon-entry input[aria-invalid="true"]{border-color:var(--semantic-content-error);background:var(--semantic-surface-error)}

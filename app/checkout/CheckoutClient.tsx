@@ -4,6 +4,7 @@ import { Check, CheckCircle2, CircleAlert, Copy, LoaderCircle, PhoneCall, X } fr
 import Link from "next/link";
 import Image from "next/image";
 import DeliveryDetails from "./DeliveryDetails";
+import { checkCoupon } from "./coupon";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   cartLinesFromRaw as readLines,
@@ -65,6 +66,7 @@ export default function CheckoutClient() {
   const [quote, setQuote] = useState<Quote | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [orderError, setOrderError] = useState("");
   const [validationAttempted, setValidationAttempted] = useState(false);
   const [validationError, setValidationError] = useState("");
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
@@ -74,6 +76,7 @@ export default function CheckoutClient() {
   const [copied, setCopied] = useState(false);
   const [phoneInput, setPhoneInput] = useState("");
   const [couponInput, setCouponInput] = useState("");
+  const [couponError, setCouponError] = useState("");
   const [codes, setCodes] = useState<string[]>([]);
   const requestKey = useRef<string | null>(null);
   const quoteVersion = useRef(0);
@@ -118,6 +121,20 @@ export default function CheckoutClient() {
     try {
       const response = await fetch("/api/checkout/quote", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ lines, codes }), cache: "no-store", signal });
       const data = await response.json();
+      if (!response.ok && data.errorType === "coupon" && codes.length) {
+        if (!signal?.aborted && version === quoteVersion.current) {
+          setCouponError(`${data.message || "Coupon is unavailable."} You can still order.`);
+          const fallback = await fetch("/api/checkout/quote", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ lines, codes: [] }), cache: "no-store", signal });
+          const fallbackQuote = await fallback.json();
+          if (!fallback.ok) throw new Error(fallbackQuote.message || "Could not load cart");
+          if (!signal?.aborted && version === quoteVersion.current) {
+            setQuote(fallbackQuote);
+            setCodes([]);
+            requestKey.current = null;
+          }
+        }
+        return;
+      }
       if (!response.ok) throw new Error(data.message || "Could not load cart");
       if (!signal?.aborted && version === quoteVersion.current) setQuote(data);
     }
@@ -134,6 +151,23 @@ export default function CheckoutClient() {
     const task = queueMicrotask(() => void refresh(controller.signal));
     return () => { void task; controller.abort(); };
   }, [raw, refresh]);
+  async function applyCoupon() {
+    if (loading || processing || raw === null) return;
+    const version = ++quoteVersion.current;
+    setCouponError("");
+    setLoading(true);
+    const result = await checkCoupon<Quote>(readLines(raw), codes, couponInput);
+    if (version !== quoteVersion.current) return;
+    if (result.ok) {
+      setQuote(result.quote);
+      setCodes(result.codes);
+      setCouponInput("");
+      requestKey.current = null;
+    } else {
+      setCouponError(result.message);
+    }
+    setLoading(false);
+  }
   function update(id: string, quantity: number) {
     const cart = Object.fromEntries(readLines(raw ?? readClientCartRaw()).map(line => [line.variantId, line.quantity]));
     if (quantity > 0) cart[id] = quantity; else delete cart[id];
@@ -221,7 +255,7 @@ export default function CheckoutClient() {
       return;
     }
     fields.phone = normalizedPhone;
-    setProcessing(channel); setError("");
+    setProcessing(channel); setOrderError("");
     try {
       requestKey.current ??= crypto.randomUUID();
       const lines = readLines(raw ?? readClientCartRaw());
@@ -229,6 +263,22 @@ export default function CheckoutClient() {
       const utm = readUtmAttribution();
       const response = await fetch("/api/checkout/orders", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ channel, lines, quoteTotalMinor: quote.totalMinor, fields, idempotencyKey: requestKey.current, codes, click, utm }) });
       const data = await response.json();
+      if (!response.ok && data.errorType === "coupon") {
+        setCouponError(`${data.message || "Coupon is unavailable."} You can still order.`);
+        setLoading(true);
+        setCodes([]);
+        requestKey.current = null;
+        setProcessing(null);
+        return;
+      }
+      if (!response.ok && data.field === "email") {
+        setFieldErrors(previous => ({ ...previous, email: data.message }));
+        const emailField = form.elements.namedItem("email");
+        if (emailField instanceof HTMLInputElement) {
+          emailField.scrollIntoView({ behavior: "smooth", block: "center" });
+          emailField.focus({ preventScroll: true });
+        }
+      }
       if (!response.ok) throw new Error(data.message || "Order could not be saved");
       const saved = data as Confirmation;
       applyPixelAdvancedMatching({
@@ -248,7 +298,7 @@ export default function CheckoutClient() {
       setProcessing(null);
       clearClientCart();
     }
-    catch (cause) { setError(cause instanceof Error ? cause.message : "Order could not be saved. Please retry."); setProcessing(null); }
+    catch (cause) { setOrderError(cause instanceof Error ? cause.message : "Order could not be saved. Please retry."); setProcessing(null); }
   }
   const money = (minor: number) => quote?.currency ? formatMoney(minor, quote.currency) : "—";
   const count = quote?.lines.reduce((sum, line) => sum + line.quantity, 0) || 0;
@@ -409,13 +459,15 @@ export default function CheckoutClient() {
               <div className="checkout-coupon">
                 <label htmlFor="checkout-code">Coupon code</label>
                 <div className="checkout-coupon-entry">
-                  <input id="checkout-code" value={couponInput} onChange={event => setCouponInput(event.target.value.toUpperCase())} placeholder="Enter coupon code" disabled={loading || processing !== null} autoComplete="off" />
-                  <button type="button" disabled={loading || processing !== null || !couponInput.trim() || codes.length >= 2} onClick={() => { const code = couponInput.trim().toUpperCase(); if (code && !codes.includes(code) && codes.length < 2) { setCodes(value => [...value, code]); setCouponInput(""); requestKey.current = null; } }}>Apply</button>
+                  <input id="checkout-code" value={couponInput} onChange={event => { setCouponInput(event.target.value.toUpperCase()); setCouponError(""); }} aria-invalid={!!couponError} aria-describedby={couponError ? "checkout-coupon-error" : undefined} onKeyDown={event => { if (event.key === "Enter") { event.preventDefault(); void applyCoupon(); } }} placeholder="Enter coupon code" disabled={loading || processing !== null} autoComplete="off" />
+                  <button type="button" disabled={loading || processing !== null || !couponInput.trim() || codes.length >= 2} onClick={() => void applyCoupon()}>Apply</button>
                 </div>
+                {couponError && <p id="checkout-coupon-error" className="checkout-coupon-error" role="alert"><CircleAlert size={16} aria-hidden />{couponError}</p>}
                 {!loading && !error && (quote.couponDiscountMinor ?? 0) > 0 && <p className="checkout-coupon-success" role="status"><CheckCircle2 size={17} aria-hidden />Coupon applied. You saved {money(quote.couponDiscountMinor ?? 0)}.</p>}
-                {codes.map(code => <button type="button" className="checkout-code-chip" disabled={loading || processing !== null} aria-label={`Remove coupon ${code}`} key={code} onClick={() => { setCodes(value => value.filter(item => item !== code)); requestKey.current = null; }}>{code} ×</button>)}
+                {codes.map(code => <button type="button" className="checkout-code-chip" disabled={loading || processing !== null} aria-label={`Remove coupon ${code}`} key={code} onClick={() => { setCodes(value => value.filter(item => item !== code)); setCouponError(""); requestKey.current = null; }}>{code} ×</button>)}
               </div>
               <div className="checkout-actions">
+                {orderError && <p className="checkout-coupon-error" role="alert"><CircleAlert size={16} aria-hidden />{orderError}</p>}
                 {processing && (
                   <div className="checkout-submitting-banner" role="status" aria-live="polite">
                     <LoaderCircle size={16} className="checkout-spin" aria-hidden />

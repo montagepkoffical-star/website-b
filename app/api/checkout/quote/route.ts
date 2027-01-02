@@ -26,7 +26,7 @@ export async function POST(request: Request) {
   const lines = (body as { lines?: unknown } | null)?.lines;
   const codes = (body as { codes?: unknown } | null)?.codes ?? [];
   if (!Array.isArray(codes) || codes.length > 2 || codes.some(code => typeof code !== "string" || code.length > 32))
-    return NextResponse.json({ message: "Invalid coupon." }, { status: 400 });
+    return NextResponse.json({ message: "Invalid coupon.", errorType: "coupon" }, { status: 400 });
   if (!Array.isArray(lines) || lines.length > 50 || lines.some(line => !line || typeof line !== "object" || !uuid.test(line.variantId) || !Number.isInteger(line.quantity) || line.quantity < 1 || line.quantity > 999) || new Set(lines.map(line => line.variantId)).size !== lines.length)
     return NextResponse.json({ message: "Invalid cart" }, { status: 400 });
   if (!lines.length) return NextResponse.json({ lines: [], subtotalMinor: 0, discountMinor: 0, shippingMinor: 0, freeDelivery: false, totalMinor: 0, currency: null }, { headers: { "cache-control": "no-store" } });
@@ -111,7 +111,7 @@ export async function POST(request: Request) {
   const discountMinor = result.reduce((sum, line) => sum + line.discountMinor, 0);
   const freeDelivery = result.length > 0 && shippingMinor === 0 && result.every(line => line.freeDelivery);
   const offers = await quoteOffers(subtotalMinor - discountMinor, codes as string[]);
-  if (offers.error) return NextResponse.json({ message: offers.error }, { status: 400, headers: { "cache-control": "no-store" } });
+  if (offers.error) return NextResponse.json({ message: offers.error, errorType: "coupon" }, { status: 400, headers: { "cache-control": "no-store" } });
   return NextResponse.json({
     lines: result,
     subtotalMinor,

@@ -71,7 +71,9 @@ export async function POST(request: Request) {
   if (!admin) return NextResponse.json({ message: "Ordering is temporarily unavailable." }, { status: 503 });
   const codes = (body.codes ?? []) as string[];
   const offers = await quoteOffers(0, codes);
-  if (offers.error) return NextResponse.json({ message: offers.error }, { status: 400 });
+  if (offers.error) return NextResponse.json({ message: offers.error, errorType: "coupon" }, { status: 400 });
+  const accountEmailMatches = offers.userEmail?.toLowerCase() === email.toLowerCase();
+  if (codes.length && !accountEmailMatches) return NextResponse.json({ message: "Use your account email address to redeem this coupon.", field: "email" }, { status: 400 });
 
   const utmContext = orderUtmContext(request, body.utm);
   const metaContext = orderMetaContext(request, body.click, utmContext);
@@ -90,7 +92,7 @@ export async function POST(request: Request) {
     body: JSON.stringify({
       ...baseRpcPayload,
       p_utm_context: utmContext ?? null,
-      p_customer_id: offers.userId,
+      p_customer_id: accountEmailMatches ? offers.userId : null,
       p_codes: codes,
     }),
     cache: "no-store",
