@@ -568,7 +568,7 @@ export type Database = {
           meta_purchase_claimed_at: string | null
           meta_purchase_sent_at: string | null
           order_number: number
-          postal_code: string
+          postal_code: string | null
           province: string | null
           referrer_host: string | null
           shipping_minor: number
@@ -609,7 +609,7 @@ export type Database = {
           meta_purchase_claimed_at?: string | null
           meta_purchase_sent_at?: string | null
           order_number?: never
-          postal_code: string
+          postal_code?: string | null
           province?: string | null
           referrer_host?: string | null
           shipping_minor?: number
@@ -649,7 +649,7 @@ export type Database = {
           meta_purchase_claimed_at?: string | null
           meta_purchase_sent_at?: string | null
           order_number?: never
-          postal_code?: string
+          postal_code?: string | null
           province?: string | null
           referrer_host?: string | null
           shipping_minor?: number

@@ -77,3 +77,29 @@
 }
 .checkout-coupon{border-top:1px solid var(--semantic-border-default);padding:16px 0}.checkout-coupon label{display:block;font-size:12px;font-weight:700;margin-bottom:7px}.checkout-coupon-entry{display:flex;gap:7px;min-width:0}.checkout-coupon-entry input{flex:1;min-width:0;border:1px solid var(--semantic-border-default);border-radius:8px;padding:11px;font:inherit}.checkout-coupon-entry button{border:0;border-radius:8px;background:var(--semantic-content-green);color:white;padding:0 13px;font-weight:700;cursor:pointer}.checkout-code-chip{display:inline-block;margin:8px 6px 0 0;padding:5px 8px;border:1px solid var(--semantic-border-default);background:var(--semantic-surface-in-cart);border-radius:7px;cursor:pointer}
 @media(max-width:767px){.checkout-actions{box-sizing:border-box;max-width:100vw;padding-bottom:calc(18px + env(safe-area-inset-bottom))}.checkout-actions .checkout-secondary{box-sizing:border-box;flex:none;width:100%;min-height:52px;padding:10px 14px;white-space:normal;line-height:1.2;text-align:center}.checkout-summary{min-width:0}.checkout-receipt-actions .checkout-primary,.checkout-modal-actions .checkout-primary{white-space:normal;overflow-wrap:anywhere;min-height:52px;padding:10px 14px}}
+
+.checkout-error, .checkout-validation-error {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--semantic-space-label);
+  margin-bottom: var(--semantic-space-group);
+  padding: var(--semantic-space-inline);
+  border: 1px solid var(--semantic-content-error);
+  border-left-width: 4px;
+  border-radius: var(--semantic-radius-button);
+  background: var(--semantic-surface-error);
+  color: var(--semantic-content-error);
+  font-weight: var(--semantic-weight-semibold);
+  line-height: var(--semantic-line-body);
+}
+.checkout-error svg, .checkout-validation-error svg { flex: none; }
+.checkout-error span, .checkout-validation-error span { flex: 1; }
+.checkout-error button { align-self: flex-start; color: var(--semantic-content-error); font: inherit; font-weight: var(--semantic-weight-semibold); cursor: pointer; }
+.checkout form[data-validation-attempted="true"] .checkout-fields label:has(:invalid) { color: var(--semantic-content-error); }
+.checkout form[data-validation-attempted="true"] .checkout-fields input:invalid:not([name="phone"]),
+.checkout form[data-validation-attempted="true"] .checkout-fields select:invalid,
+.checkout form[data-validation-attempted="true"] .checkout-phone-group:has(input:invalid) {
+  border-color: var(--semantic-content-error);
+  background: var(--semantic-surface-error);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--semantic-content-error) 18%, transparent);
+}

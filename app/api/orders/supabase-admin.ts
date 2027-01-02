@@ -12,7 +12,7 @@ export type OrderRow = {
   customer_name: string;
   city: string;
   province: string | null;
-  postal_code: string;
+  postal_code: string | null;
   country: string;
   meta_context: {
     userAgent?: string;

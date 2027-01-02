@@ -6,7 +6,7 @@ import { formatMoney } from "../product-hero/utils";
 
 function tierHeadingLabel(minimum: number, lastMinimum: number | undefined): string {
   if (minimum === 1) return "Buy 1";
-  if (minimum === 2) return "Buy 2 — Recommended";
+  if (minimum === 2) return "Buy 2";
   if (minimum === 3) return "Buy 3";
   return `Buy ${minimum}${minimum === lastMinimum && minimum > 1 ? " or more" : ""}`;
 }

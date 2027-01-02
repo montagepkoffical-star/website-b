@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, CheckCircle2, Copy, LoaderCircle, PhoneCall, X } from "lucide-react";
+import { Check, CheckCircle2, CircleAlert, Copy, LoaderCircle, PhoneCall, X } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
@@ -62,6 +62,8 @@ export default function CheckoutClient() {
   const [quote, setQuote] = useState<Quote | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [validationAttempted, setValidationAttempted] = useState(false);
+  const [validationError, setValidationError] = useState("");
   const [processing, setProcessing] = useState<"online" | "whatsapp" | null>(null);
   const [confirmation, setConfirmation] = useState<Confirmation | null>(null);
   const [modalOpen, setModalOpen] = useState(false);
@@ -164,18 +166,47 @@ export default function CheckoutClient() {
       input.setSelectionRange(nextCursor, nextCursor);
     });
   }
+  function validateForm(form: HTMLFormElement): boolean {
+    const fields = Array.from(form.querySelectorAll<HTMLInputElement | HTMLSelectElement>(".checkout-fields input, .checkout-fields select"));
+    for (const field of fields) {
+      field.setCustomValidity(field.required && !field.value.trim() ? "This field is required." : "");
+    }
+    setValidationAttempted(true);
+    const firstInvalid = fields.find(field => !field.checkValidity());
+    if (firstInvalid) {
+      setValidationError("Complete the highlighted fields to place your order.");
+      requestAnimationFrame(() => {
+        firstInvalid.scrollIntoView({ behavior: "smooth", block: "center" });
+        firstInvalid.focus({ preventScroll: true });
+      });
+      return false;
+    }
+    setValidationError("");
+    return true;
+  }
+  function handleFieldChange(event: React.ChangeEvent<HTMLFormElement>) {
+    if (!validationAttempted) return;
+    const field = event.target;
+    if (!(field instanceof HTMLInputElement || field instanceof HTMLSelectElement) || !field.closest(".checkout-fields")) return;
+    field.setCustomValidity(field.required && !field.value.trim() ? "This field is required." : "");
+    if (event.currentTarget.checkValidity()) setValidationError("");
+  }
   async function submit(event: React.FormEvent<HTMLFormElement>, channel: "online" | "whatsapp") {
     event.preventDefault(); if (processing || loading || error || !quote?.lines.length) return;
     if (quote.lines.some(line => !line.available) || !quote.currency) { setError("Review unavailable items before ordering."); return; }
     const form = event.currentTarget;
-    if (!form.reportValidity()) return;
+    if (!validateForm(form)) return;
     const fields = Object.fromEntries(new FormData(form).entries());
     const normalizedPhone = normalizePakistaniPhoneForOrder(typeof fields.phone === "string" ? fields.phone : "");
     if (!normalizedPhone) {
       const phoneField = form.elements.namedItem("phone");
       if (phoneField instanceof HTMLInputElement) {
         phoneField.setCustomValidity("Enter your Pakistani mobile number in 0313-9313848 format");
-        phoneField.reportValidity();
+        setValidationError("Enter a Pakistani mobile number in the highlighted field.");
+        requestAnimationFrame(() => {
+          phoneField.scrollIntoView({ behavior: "smooth", block: "center" });
+          phoneField.focus({ preventScroll: true });
+        });
       } else {
         setError("Enter your Pakistani mobile number in 0313-9313848 format.");
       }
@@ -279,9 +310,11 @@ export default function CheckoutClient() {
       <h1>Checkout</h1>
       {loading && <p role="status">Loading your cart and current prices…</p>}
       {error && (
-        <p className="checkout-error" role="alert">
-          {error} <button onClick={() => void refresh()}>Retry cart</button>
-        </p>
+        <div className="checkout-error" role="alert">
+          <CircleAlert size={20} aria-hidden />
+          <span>{error}</span>
+          <button type="button" onClick={() => void refresh()}>Retry cart</button>
+        </div>
       )}
       {!loading && quote && !count && (
         <div className="checkout-empty">
@@ -291,7 +324,8 @@ export default function CheckoutClient() {
         </div>
       )}
       {quote && count > 0 && (
-        <form aria-busy={processing !== null} onSubmit={event => void submit(event, "online")}>
+        <form noValidate aria-busy={processing !== null} data-validation-attempted={validationAttempted ? "true" : undefined} onChange={handleFieldChange} onSubmit={event => void submit(event, "online")}>
+          {validationError && <div className="checkout-validation-error" role="alert"><CircleAlert size={20} aria-hidden /><span>{validationError}</span></div>}
           <div className="checkout-grid">
             <div className="checkout-main">
               <section>
@@ -396,8 +430,8 @@ export default function CheckoutClient() {
                     </select>
                   </label>
                   <label>
-                    Postal code <span>*</span>
-                    <input name="postalCode" autoComplete="postal-code" maxLength={30} required disabled={processing !== null} />
+                    Postal code (optional)
+                    <input name="postalCode" autoComplete="postal-code" maxLength={30} disabled={processing !== null} />
                   </label>
                   <label>
                     Country / Region <span>*</span>
@@ -473,7 +507,7 @@ export default function CheckoutClient() {
                   disabled={!!processing || loading || !!error || quote.lines.some(line => !line.available) || !quote.currency}
                   onClick={event => {
                     const form = event.currentTarget.form;
-                    if (form?.reportValidity()) void submit({ preventDefault() {}, currentTarget: form } as React.FormEvent<HTMLFormElement>, "whatsapp");
+                    if (form) void submit({ preventDefault() {}, currentTarget: form } as React.FormEvent<HTMLFormElement>, "whatsapp");
                   }}
                 >
                   {processing === "whatsapp" && <LoaderCircle size={18} className="checkout-spin" aria-hidden />}

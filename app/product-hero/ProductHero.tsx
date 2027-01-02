@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { addLocalCartQuantity } from "../cart.client";
 import { trackClarityEvent } from "../clarity.client";
 import QuantityBreakSelector from "../quantity-break/QuantityBreakSelector";
-import { quantityQuote, validBreaks } from "../quantity-break/pricing";
+import { quantityQuote } from "../quantity-break/pricing";
 import ProductDescription from "./ProductDescription";
 import ProductGallery from "./ProductGallery";
 import ProductOptions from "./ProductOptions";
@@ -59,15 +59,6 @@ function resolveInitialVariant(product: ProductHeroData, initialVariantParam?: s
   );
 }
 
-function getInitialQuantity(product: ProductHeroData, initialVariant: ProductVariant | undefined): number {
-  const tiers = validBreaks(product.quantityBreaks);
-  const hasTierTwo = tiers.some(tier => tier.minimum === 2);
-  if (hasTierTwo && initialVariant && initialVariant.stock !== null && initialVariant.stock >= 2) {
-    return 2;
-  }
-  return 1;
-}
-
 export default function ProductHero({
   product,
   initialVariantParam,
@@ -80,7 +71,7 @@ export default function ProductHero({
   stats: SocialStats;
 }) {
   const initialVariant = resolveInitialVariant(product, initialVariantParam);
-  const initialQuantity = getInitialQuantity(product, initialVariant);
+  const initialQuantity = 1;
 
   const [choices, setChoices] = useState<Record<string, string>>(() =>
     product.options.length > 0 && initialVariant ? { ...initialVariant.choices } : {},

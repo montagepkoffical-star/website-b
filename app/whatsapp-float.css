@@ -62,6 +62,7 @@ body:has(dialog[open]) .whatsapp-float {
   .whatsapp-float {
     right: 16px;
     bottom: calc(18px + env(safe-area-inset-bottom));
+    z-index: 110;
     box-sizing: border-box;
     max-width: calc(100vw - 32px);
     width: 52px;
@@ -85,7 +86,7 @@ body:has(dialog[open]) .whatsapp-float {
   }
 
   body:has(.purchase-wrap:not([data-footer-visible="true"])) .whatsapp-float {
-    bottom: calc(178px + env(safe-area-inset-bottom));
+    bottom: calc(220px + env(safe-area-inset-bottom));
   }
 
   body:has(.cart-sticky) .whatsapp-float {

@@ -25,7 +25,7 @@ type OrderDetailRow = OrderForAttribution & {
   address_line2: string | null;
   city: string;
   province: string | null;
-  postal_code: string;
+  postal_code: string | null;
   country: string;
   currency: string;
   subtotal_minor: number;
@@ -234,7 +234,7 @@ export default async function AdminOrderDetailPage({
               <div>
                 <dt>City / Postal</dt>
                 <dd>
-                  {order.city}, {order.postal_code}
+                  {order.city}{order.postal_code ? `, ${order.postal_code}` : ""}
                 </dd>
               </div>
               {order.province && (

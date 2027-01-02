@@ -6,7 +6,7 @@ export default function StoreBenefitsSection({shippingSummary,returnsSummary,pay
   const whatsappHref = whatsappUrl || (whatsappNumber ? `https://wa.me/${whatsappNumber}` : undefined);
   const cards = [
     shippingSummary && {title:"Delivery, made clear.",body:shippingSummary,label:"Delivery information",href:"#footer-shipping-info",icon:Truck},
-    {title:"Returns, without surprises.",body:returnsSummary || "Unused regular-price items can be returned within 7 days of delivery. Report damaged or defective items within 48 hours.",label:"Return & Refund Policy",href:"/return-refund-policy",icon:PackageOpen},
+    {title:"Returns, without surprises.",body:returnsSummary || "Wrong or damaged item? Report it within 48 hours of delivery for a full refund, even on discounted orders.",label:"Return & Refund Policy",href:"/return-refund-policy",icon:PackageOpen},
     paymentSummary && {title:"Payment peace of mind.",body:paymentSummary,label:"Payment options",href:"/checkout",icon:ShieldCheck},
     whatsappHref && {title:"We're here to help.",body:"Questions about a product or order? Contact our team on WhatsApp.",label:"Chat on WhatsApp",href:whatsappHref,icon:MessageCircle},
   ].filter((item): item is Exclude<typeof item, string | undefined> => typeof item === "object");

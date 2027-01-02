@@ -18,7 +18,7 @@ export default async function SiteFooter({ navigation }: { navigation: Navigatio
   const services = [
     { title: "Delivery", subtitle: publicData.shippingSummary ? "Shipping information" : "Information not published", icon: Truck, href: publicData.shippingSummary ? "#footer-shipping-info" : undefined },
     { title: "Order tracking", subtitle: "Tracking not available", icon: Package },
-    { title: "Returns & refunds", subtitle: "7-day return & refund policy", icon: RefreshCcw, href: "/return-refund-policy" },
+    { title: "Returns & refunds", subtitle: "48-hour wrong or damaged item guarantee", icon: RefreshCcw, href: "/return-refund-policy" },
     { title: "Here to help", subtitle: supportUrl ? "Contact our team" : "Support not configured", icon: Headset, href: supportUrl },
   ];
   const year = await getCurrentYear();

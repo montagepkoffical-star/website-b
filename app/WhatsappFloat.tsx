@@ -1,10 +1,54 @@
 "use client";
 
 import { usePathname } from "next/navigation";
+import { useEffect, useState } from "react";
 import "./whatsapp-float.css";
 
 export default function WhatsappFloat({ href }: { href: string }) {
   const pathname = usePathname();
+  const [purchaseBarHeight, setPurchaseBarHeight] = useState<number | null>(null);
+
+  useEffect(() => {
+    if (!pathname?.startsWith("/products/")) return;
+
+    let bar: HTMLElement | null = null;
+    let sizeObserver: ResizeObserver | null = null;
+    let stateObserver: MutationObserver | null = null;
+    const update = () => {
+      if (!bar || window.innerWidth > 767 || bar.dataset.footerVisible === "true" || getComputedStyle(bar).position !== "fixed") {
+        setPurchaseBarHeight(null);
+        return;
+      }
+      setPurchaseBarHeight(Math.ceil(window.innerHeight - bar.getBoundingClientRect().top));
+    };
+    const attach = () => {
+      const next = document.querySelector<HTMLElement>(".purchase-wrap");
+      if (next === bar) return;
+      sizeObserver?.disconnect();
+      stateObserver?.disconnect();
+      bar = next;
+      if (!bar) {
+        setPurchaseBarHeight(null);
+        return;
+      }
+      sizeObserver = new ResizeObserver(update);
+      sizeObserver.observe(bar);
+      stateObserver = new MutationObserver(update);
+      stateObserver.observe(bar, { attributes: true, attributeFilter: ["data-footer-visible"] });
+      update();
+    };
+    const pageObserver = new MutationObserver(attach);
+    pageObserver.observe(document.body, { childList: true, subtree: true });
+    window.addEventListener("resize", update);
+    attach();
+    return () => {
+      pageObserver.disconnect();
+      sizeObserver?.disconnect();
+      stateObserver?.disconnect();
+      window.removeEventListener("resize", update);
+    };
+  }, [pathname]);
+
   if (!href || pathname?.startsWith("/admin") || pathname === "/checkout" || pathname?.startsWith("/checkout/")) {
     return null;
   }
@@ -16,6 +60,7 @@ export default function WhatsappFloat({ href }: { href: string }) {
       rel="noopener noreferrer"
       className="whatsapp-float"
       aria-label="Chat with us on WhatsApp"
+      style={pathname?.startsWith("/products/") && purchaseBarHeight !== null ? { bottom: `calc(${purchaseBarHeight}px + 12px)` } : undefined}
     >
       <span className="whatsapp-float-icon" aria-hidden="true">
         <svg viewBox="0 0 32 32" fill="currentColor" aria-hidden="true">
