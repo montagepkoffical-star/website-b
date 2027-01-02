@@ -12,7 +12,7 @@ export function OrderProgress({stats}: {stats:SocialStats}) {
   return <div className="order-progress" aria-label={`${today} of 10 orders today`}><div className="order-progress-top"><strong>{today} of 10 orders today</strong>{stats.lifetimeOrders>0 && <span>{stats.lifetimeOrders} purchased</span>}</div><div className="order-progress-track" role="progressbar" aria-valuenow={Math.min(today,10)} aria-valuemin={0} aria-valuemax={10}><span style={{width:`${Math.min(today*10,100)}%`}} /></div><small>{today<10 ? `${10-today} to today's goal` : "Today's goal reached"}</small></div>;
 }
 export function PriceFeedbackLink({slug,placement}: {slug:string;placement:"desktop"|"mobile"}) {
-  return <Link className={`price-feedback-link price-feedback-${placement}`} href={`/products/${encodeURIComponent(slug)}/price-feedback`}><span><strong>Price holding you back?</strong><small>Tell us why and get 15% off</small></span><span aria-hidden>→</span></Link>;
+  return <Link className={`price-feedback-link price-feedback-${placement}`} href={`/products/${encodeURIComponent(slug)}/price-feedback`}><span className="price-feedback-copy"><strong>Price holding you back?</strong><small>Tell us why to claim your offer</small></span><span className="price-feedback-value"><strong>15%</strong><small>OFF</small></span></Link>;
 }
 export default function ProductSocial({productId,slug,stats,reviews}: {productId:string;slug:string;stats:SocialStats;reviews:PublicReview[]}) {
   const router=useRouter();

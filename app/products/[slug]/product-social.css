@@ -26,10 +26,12 @@
   transition: box-shadow .2s ease, transform .2s ease;
 }
 .price-feedback-link:hover { box-shadow: 0 5px 0 #171717; transform: translateY(-2px); }
-.price-feedback-link span:first-child { display: grid; gap: 3px; }
-.price-feedback-link strong { font-size: 14px; }
-.price-feedback-link small { color: #525252; font-size: 12px; }
-.price-feedback-link span:last-child { color: #087b4b; font-size: 24px; font-weight: 800; }
+.price-feedback-copy { display: grid; min-width: 0; gap: 3px; }
+.price-feedback-copy strong { font-size: 14px; line-height: 1.2; }
+.price-feedback-copy small { color: #525252; font-size: 12px; line-height: 1.3; }
+.price-feedback-value { display: grid; flex: none; justify-items: end; color: #087b4b; line-height: 1; }
+.price-feedback-value strong { font-size: clamp(32px, 3vw, 42px); font-weight: 900; letter-spacing: -.06em; }
+.price-feedback-value small { margin-top: 2px; color: #087b4b; font-size: 12px; font-weight: 900; letter-spacing: .12em; }
 .price-feedback-mobile { display: none; }
 
 .product-social { max-width: 1320px; margin: 0 auto; padding: 64px var(--semantic-space-inline); color: #171717; }
@@ -74,6 +76,8 @@
 @media (max-width: 767px) {
   .price-feedback-desktop { display: none; }
   .price-feedback-mobile { display: flex; order: 2; margin: 0 var(--semantic-space-inline); }
+  .price-feedback-link { gap: 10px; padding: 13px 14px; }
+  .price-feedback-value strong { font-size: 34px; }
   .product-social { padding: 45px 20px; }
   .product-social-head, .review-form-wrap { grid-template-columns: 1fr; }
   .review-offer { margin-right: 6px; }
