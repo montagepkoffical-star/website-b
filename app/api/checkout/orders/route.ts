@@ -5,6 +5,7 @@ import { formatMoney, whatsappUrl } from "../../../product-hero/utils";
 import { orderMetaContext, orderUtmContext } from "./meta-capi";
 import { adminConfig } from "../../orders/supabase-admin";
 import { processTrackingEvents } from "../../orders/event-dispatch/worker";
+import { quoteOffers } from "../../../../lib/offers";
 
 type OrderInput = {
   channel?: unknown;
@@ -12,6 +13,7 @@ type OrderInput = {
   fields?: unknown;
   idempotencyKey?: unknown;
   quoteTotalMinor?: unknown;
+  codes?: unknown;
   click?: { fbclid?: unknown; capturedAt?: unknown; fbc?: unknown; fbp?: unknown; externalId?: unknown };
   utm?: unknown;
 };
@@ -27,7 +29,8 @@ export async function POST(request: Request) {
     || body.lines.some(line => !line || typeof line !== "object" || !uuid.test(line.variantId)
       || !Number.isInteger(line.quantity) || line.quantity < 1 || line.quantity > 999)
     || new Set(body.lines.map(line => line.variantId)).size !== body.lines.length
-    || !body.fields || typeof body.fields !== "object" || Array.isArray(body.fields)) {
+    || !body.fields || typeof body.fields !== "object" || Array.isArray(body.fields)
+    || (body.codes !== undefined && (!Array.isArray(body.codes) || body.codes.length > 2 || body.codes.some(code => typeof code !== "string" || code.length > 32)))) {
     return NextResponse.json({ message: "Check the order details and try again." }, { status: 400 });
   }
   const contact = body.fields as Record<string, unknown>;
@@ -66,6 +69,9 @@ export async function POST(request: Request) {
 
   const admin = adminConfig();
   if (!admin) return NextResponse.json({ message: "Ordering is temporarily unavailable." }, { status: 503 });
+  const codes = (body.codes ?? []) as string[];
+  const offers = await quoteOffers(0, codes);
+  if (offers.error) return NextResponse.json({ message: offers.error }, { status: 400 });
 
   const utmContext = orderUtmContext(request, body.utm);
   const metaContext = orderMetaContext(request, body.click, utmContext);
@@ -78,26 +84,35 @@ export async function POST(request: Request) {
     p_meta_context: metaContext,
   };
 
-  let response = await fetch(`${base}/rest/v1/rpc/place_order_with_tracking`, {
+  let response = await fetch(`${base}/rest/v1/rpc/place_order_with_offers`, {
     method: "POST",
     headers: { apikey: admin.key, "content-type": "application/json" },
     body: JSON.stringify({
       ...baseRpcPayload,
       p_utm_context: utmContext ?? null,
+      p_customer_id: offers.userId,
+      p_codes: codes,
     }),
     cache: "no-store",
   });
 
-  // Safe rolling-deploy fallback if the DB migration adding p_utm_context has not run yet.
-  if (response.status === 404) {
+  // Safe rolling-deploy fallback for guest checkout while the new offer RPC deploys.
+  if (response.status === 404 && !codes.length && !offers.userId) {
     const errBody = await response.json().catch(() => ({})) as { code?: string };
     if (errBody.code === "PGRST202") {
       response = await fetch(`${base}/rest/v1/rpc/place_order_with_tracking`, {
         method: "POST",
         headers: { apikey: admin.key, "content-type": "application/json" },
-        body: JSON.stringify(baseRpcPayload),
+        body: JSON.stringify({ ...baseRpcPayload, p_utm_context: utmContext ?? null }),
         cache: "no-store",
       });
+      if (response.status === 404) {
+        const oldSignature = await response.json().catch(() => ({})) as { code?: string };
+        if (oldSignature.code === "PGRST202") response = await fetch(`${base}/rest/v1/rpc/place_order_with_tracking`, {
+          method: "POST", headers: { apikey: admin.key, "content-type": "application/json" },
+          body: JSON.stringify(baseRpcPayload), cache: "no-store",
+        });
+      }
     } else {
       return NextResponse.json(
         { message: "Order could not be saved. Please check your details and try again." },

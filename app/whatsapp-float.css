@@ -62,6 +62,8 @@ body:has(dialog[open]) .whatsapp-float {
   .whatsapp-float {
     right: 16px;
     bottom: calc(18px + env(safe-area-inset-bottom));
+    box-sizing: border-box;
+    max-width: calc(100vw - 32px);
     width: 52px;
     height: 52px;
     min-height: 52px;

@@ -11,7 +11,8 @@ export async function proxy(request: NextRequest) {
     return updateAdminSession(request);
   }
 
-  const response = NextResponse.next();
+  const needsCustomerSession = pathname.startsWith("/account") || pathname.startsWith("/auth") || pathname.startsWith("/products/") || pathname.startsWith("/checkout") || pathname.startsWith("/api/reviews") || pathname.startsWith("/api/feedback") || pathname.startsWith("/api/checkout");
+  const response = needsCustomerSession ? await updateAdminSession(request) : NextResponse.next();
 
   // Only issue/refresh HTTP attribution cookies on real storefront document GET navigations.
   const isPrefetch =

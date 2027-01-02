@@ -11,7 +11,7 @@ declare global {
 const pending: ClarityCall[] = [];
 
 function isStorefront(): boolean {
-  return typeof window !== "undefined" && !window.location.pathname.startsWith("/admin");
+  return typeof window !== "undefined" && typeof window.location?.pathname === "string" && !window.location.pathname.startsWith("/admin");
 }
 
 function send(call: ClarityCall) {

@@ -13,6 +13,7 @@ import ProductOptions from "./ProductOptions";
 import PurchaseActions, { type PurchaseIntent } from "./PurchaseActions";
 import type { ProductExtraDetail, ProductHeroData, ProductMedia, ProductVariant } from "./types";
 import { discountPercent, formatMoney, resolveVariant } from "./utils";
+import { OrderProgress, PriceFeedbackLink, type SocialStats } from "../products/[slug]/ProductSocial";
 
 const highlightIcons = { cold: Snowflake, hot: Flame, leaf: Leaf };
 const serviceIcons = { delivery: Truck, returns: RotateCcw, payment: ShieldCheck };
@@ -70,9 +71,13 @@ function getInitialQuantity(product: ProductHeroData, initialVariant: ProductVar
 export default function ProductHero({
   product,
   initialVariantParam,
+  slug,
+  stats,
 }: {
   product: ProductHeroData;
   initialVariantParam?: string;
+  slug: string;
+  stats: SocialStats;
 }) {
   const initialVariant = resolveInitialVariant(product, initialVariantParam);
   const initialQuantity = getInitialQuantity(product, initialVariant);
@@ -247,6 +252,7 @@ export default function ProductHero({
       <div className="product-grid">
         <div className="product-gallery-column">
           <ProductGallery media={selectedMedia} name={product.name} productId={product.id} activeVariantId={variant?.id} />
+          <OrderProgress stats={stats} />
         </div>
         <div className="product-details">
           {product.breadcrumbs?.length ? (
@@ -390,6 +396,8 @@ export default function ProductHero({
             )}
           </section>
 
+          <PriceFeedbackLink slug={slug} placement="mobile" />
+
           <PurchaseActions
             onAction={action => void act(action)}
             disabled={adding || (!!variant && (variant.stock === null || variant.stock < quantity))}
@@ -397,6 +405,7 @@ export default function ProductHero({
             footerVisible={footerVisible}
             identity={stickyIdentity}
           />
+          <PriceFeedbackLink slug={slug} placement="desktop" />
 
           {error && (
             <p id="selection-error" className="feedback" role="alert">

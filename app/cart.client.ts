@@ -1,7 +1,7 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
-import { trackClarityEvent } from "./clarity.client";
+import { trackClarityEvent } from "./clarity.client.ts";
 
 const key = "local-cart-v1";
 const pending = new Set<string>();

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { catalogConfigured } from "../../../catalog.server";
 import { quantityQuote, STORE_QUANTITY_BREAKS } from "../../../quantity-break/pricing";
+import { quoteOffers } from "../../../../lib/offers";
 
 type Variant = {
   id: string; product_id: string; sku: string; title: string | null; subtitle: string | null;
@@ -23,6 +24,9 @@ const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export async function POST(request: Request) {
   const body: unknown = await request.json().catch(() => null);
   const lines = (body as { lines?: unknown } | null)?.lines;
+  const codes = (body as { codes?: unknown } | null)?.codes ?? [];
+  if (!Array.isArray(codes) || codes.length > 2 || codes.some(code => typeof code !== "string" || code.length > 32))
+    return NextResponse.json({ message: "Invalid coupon." }, { status: 400 });
   if (!Array.isArray(lines) || lines.length > 50 || lines.some(line => !line || typeof line !== "object" || !uuid.test(line.variantId) || !Number.isInteger(line.quantity) || line.quantity < 1 || line.quantity > 999) || new Set(lines.map(line => line.variantId)).size !== lines.length)
     return NextResponse.json({ message: "Invalid cart" }, { status: 400 });
   if (!lines.length) return NextResponse.json({ lines: [], subtotalMinor: 0, discountMinor: 0, shippingMinor: 0, freeDelivery: false, totalMinor: 0, currency: null }, { headers: { "cache-control": "no-store" } });
@@ -106,13 +110,17 @@ export async function POST(request: Request) {
   const subtotalMinor = result.reduce((sum, line) => sum + line.basePriceMinor * line.quantity, 0);
   const discountMinor = result.reduce((sum, line) => sum + line.discountMinor, 0);
   const freeDelivery = result.length > 0 && shippingMinor === 0 && result.every(line => line.freeDelivery);
+  const offers = await quoteOffers(subtotalMinor - discountMinor, codes as string[]);
+  if (offers.error) return NextResponse.json({ message: offers.error }, { status: 400, headers: { "cache-control": "no-store" } });
   return NextResponse.json({
     lines: result,
     subtotalMinor,
     discountMinor,
     shippingMinor,
     freeDelivery,
-    totalMinor: subtotalMinor - discountMinor + shippingMinor,
+    couponDiscountMinor: subtotalMinor - discountMinor - offers.totalMinor,
+    appliedCoupons: offers.appliedCoupons,
+    totalMinor: offers.totalMinor + shippingMinor,
     currency: currencies.size === 1 ? result[0].currency : null,
   }, { headers: { "cache-control": "no-store" } });
 }

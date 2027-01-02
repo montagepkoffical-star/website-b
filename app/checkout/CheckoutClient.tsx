@@ -42,6 +42,8 @@ type Quote = {
   lines: Line[];
   subtotalMinor: number;
   discountMinor: number;
+  couponDiscountMinor?: number;
+  appliedCoupons?: { code: string; kind: string; discountMinor: number }[];
   shippingMinor?: number;
   freeDelivery?: boolean;
   totalMinor: number;
@@ -65,6 +67,8 @@ export default function CheckoutClient() {
   const [modalOpen, setModalOpen] = useState(false);
   const [copied, setCopied] = useState(false);
   const [phoneInput, setPhoneInput] = useState("");
+  const [couponInput, setCouponInput] = useState("");
+  const [codes, setCodes] = useState<string[]>([]);
   const requestKey = useRef<string | null>(null);
   const quoteVersion = useRef(0);
   const checkoutTracked = useRef(false);
@@ -106,7 +110,7 @@ export default function CheckoutClient() {
     }
     setLoading(true); setError("");
     try {
-      const response = await fetch("/api/checkout/quote", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ lines }), cache: "no-store", signal });
+      const response = await fetch("/api/checkout/quote", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ lines, codes }), cache: "no-store", signal });
       const data = await response.json();
       if (!response.ok) throw new Error(data.message || "Could not load cart");
       if (!signal?.aborted && version === quoteVersion.current) setQuote(data);
@@ -117,7 +121,7 @@ export default function CheckoutClient() {
     finally {
       if (!signal?.aborted && version === quoteVersion.current) setLoading(false);
     }
-  }, [raw]);
+  }, [raw, codes]);
   useEffect(() => {
     if (raw === null) return;
     const controller = new AbortController();
@@ -161,7 +165,7 @@ export default function CheckoutClient() {
     });
   }
   async function submit(event: React.FormEvent<HTMLFormElement>, channel: "online" | "whatsapp") {
-    event.preventDefault(); if (processing || loading || !quote?.lines.length) return;
+    event.preventDefault(); if (processing || loading || error || !quote?.lines.length) return;
     if (quote.lines.some(line => !line.available) || !quote.currency) { setError("Review unavailable items before ordering."); return; }
     const form = event.currentTarget;
     if (!form.reportValidity()) return;
@@ -184,7 +188,7 @@ export default function CheckoutClient() {
       const lines = readLines(raw ?? readClientCartRaw());
       const click = readMetaClickContext();
       const utm = readUtmAttribution();
-      const response = await fetch("/api/checkout/orders", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ channel, lines, quoteTotalMinor: quote.totalMinor, fields, idempotencyKey: requestKey.current, click, utm }) });
+      const response = await fetch("/api/checkout/orders", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ channel, lines, quoteTotalMinor: quote.totalMinor, fields, idempotencyKey: requestKey.current, codes, click, utm }) });
       const data = await response.json();
       if (!response.ok) throw new Error(data.message || "Order could not be saved");
       const saved = data as Confirmation;
@@ -424,6 +428,12 @@ export default function CheckoutClient() {
                     <dd>−{money(quote.discountMinor)}</dd>
                   </div>
                 )}
+                {quote.appliedCoupons?.map(coupon => (
+                  <div key={coupon.code}>
+                    <dt>{coupon.kind === "review20" ? "Review reward" : "Feedback reward"}</dt>
+                    <dd>−{money(coupon.discountMinor)}</dd>
+                  </div>
+                ))}
                 <div>
                   <dt>Delivery</dt>
                   <dd>{shippingMinor === 0 ? "Free" : money(shippingMinor)}</dd>
@@ -433,6 +443,14 @@ export default function CheckoutClient() {
                   <dd>{money(quote.totalMinor)}</dd>
                 </div>
               </dl>
+              <div className="checkout-coupon">
+                <label htmlFor="checkout-code">Coupon code</label>
+                <div className="checkout-coupon-entry">
+                  <input id="checkout-code" value={couponInput} onChange={event => setCouponInput(event.target.value.toUpperCase())} placeholder="REVIEW20 or SAVE15 code" />
+                  <button type="button" onClick={() => { const code = couponInput.trim().toUpperCase(); if (code && !codes.includes(code) && codes.length < 2) { setCodes(value => [...value, code]); setCouponInput(""); requestKey.current = null; } }}>Apply</button>
+                </div>
+                {codes.map(code => <button type="button" className="checkout-code-chip" key={code} onClick={() => { setCodes(value => value.filter(item => item !== code)); requestKey.current = null; }}>{code} ×</button>)}
+              </div>
               <div className="checkout-actions">
                 {processing && (
                   <div className="checkout-submitting-banner" role="status" aria-live="polite">
@@ -443,7 +461,7 @@ export default function CheckoutClient() {
                 <button
                   className="checkout-primary"
                   type="submit"
-                  disabled={!!processing || loading || quote.lines.some(line => !line.available) || !quote.currency}
+                  disabled={!!processing || loading || !!error || quote.lines.some(line => !line.available) || !quote.currency}
                 >
                   {processing === "online" && <LoaderCircle size={18} className="checkout-spin" aria-hidden />}
                   {processing === "online" ? "PLACING YOUR ORDER…" : "ORDER NOW"}
@@ -452,7 +470,7 @@ export default function CheckoutClient() {
                 <button
                   type="button"
                   className="checkout-secondary"
-                  disabled={!!processing || loading || quote.lines.some(line => !line.available) || !quote.currency}
+                  disabled={!!processing || loading || !!error || quote.lines.some(line => !line.available) || !quote.currency}
                   onClick={event => {
                     const form = event.currentTarget.form;
                     if (form?.reportValidity()) void submit({ preventDefault() {}, currentTarget: form } as React.FormEvent<HTMLFormElement>, "whatsapp");
